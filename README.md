@@ -1,1 +1,63 @@
-# planetarium-lovr-ai
+# Planetarium
+
+A VR planetarium for learning the night sky, built with [LÖVR](https://lovr.org) 0.19 for Meta Quest.
+It also runs on a desktop with a keyboard and mouse.
+
+So far: 8,920 stars, the Sun, Moon and planets in their real positions for any date, time and preset
+city, with adjustable light pollution. Stars stay visible in the daytime.
+
+## Run
+
+On a Mac, with LÖVR 0.19.1 in Applications:
+
+```sh
+/Applications/lovr.app/Contents/MacOS/lovr --watch .
+```
+
+`--watch` restarts the app whenever a file changes.
+
+On a Quest with developer mode on, LÖVR 0.19.1 installed and `adb` connected:
+
+```sh
+./deploy.sh
+```
+
+## Controls
+
+| Action | Keyboard | Quest |
+|---|---|---|
+| Look around | drag with the mouse | turn your head |
+| Back or forward an hour | `[` `]` | right stick left/right (continuous) |
+| Back or forward a day | `;` `'` | flick right stick down/up |
+| Slower or faster time | `,` `.` | click right stick (faster only) |
+| Pause | `space` | A |
+| Return to now | `n` | B |
+| Fewer or more stars | `-` `=` | left stick down/up |
+| Turn the sky, to line it up with real north | `z` `x` | left stick left/right |
+| Next location | `l` | left grip |
+| Planet labels | `t` | X |
+| See through the ground | `g` | Y |
+| Status panel | `h` | right grip |
+
+Planets are always shown, however bright the surroundings.
+
+## Accuracy
+
+`luajit tests/run.lua` compares positions with NASA JPL's DE421 ephemeris at random places and times
+between 1973 and 2026. The Sun, Moon and planets agree to about a third of an arcminute, which is
+1/90 of the Moon's width. Atmospheric refraction is included. Star positions leave out aberration, which
+shifts them by up to the same amount.
+
+Times before a region adopted its current daylight saving dates (2007 in the US) use standard time.
+
+## Layout
+
+- `src/astro/`: astronomy in plain Lua, independent of LÖVR
+- `src/sky/`: rendering
+- `tools/`: Python scripts that generate `data/stars.bin`, `src/astro/series.lua` and `tests/reference.lua`
+
+## Credits
+
+Star data from the HYG database (CC BY-SA 4.0, see `data/README.md`). Planet and Moon calculations
+ported from [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT, licence in
+`src/astro/series.lua`).

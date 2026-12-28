@@ -1,0 +1,90 @@
+-- Keyboard (desktop) and Touch controllers (Quest).
+--
+-- The desktop simulator already uses the mouse, WASD, QE, arrows, shift and ctrl.
+
+local clock = require 'src.clock'
+local settings = require 'src.settings'
+
+local M = {}
+
+local function toggle(name)
+  return function() settings[name] = not settings[name] end
+end
+
+-- Actions that repeat while the key is held
+local held = {
+  ['['] = function() clock.shift(-1 / 24) end,
+  [']'] = function() clock.shift(1 / 24) end,
+  [';'] = function() clock.shift(-1) end,
+  ['\''] = function() clock.shift(1) end,
+  ['-'] = function() settings.changeLimit(-.1) end,
+  ['='] = function() settings.changeLimit(.1) end,
+  z = function() settings.heading = settings.heading + math.rad(2) end,
+  x = function() settings.heading = settings.heading - math.rad(2) end
+}
+
+local pressed = {
+  space = clock.togglePause,
+  n = clock.now,
+  [','] = function() clock.changeSpeed(-1) end,
+  ['.'] = function() clock.changeSpeed(1) end,
+  l = settings.nextLocation,
+  t = toggle 'labels',
+  g = toggle 'seeThroughGround',
+  h = toggle 'panel'
+}
+
+local buttons = {
+  { 'hand/right', 'a', clock.togglePause },
+  { 'hand/right', 'b', clock.now },
+  { 'hand/right', 'grip', toggle 'panel' },
+  { 'hand/right', 'thumbstick', clock.cycleSpeed },
+  { 'hand/left', 'x', toggle 'labels' },
+  { 'hand/left', 'y', toggle 'seeThroughGround' },
+  { 'hand/left', 'grip', settings.nextLocation }
+}
+
+function M.keypressed(key, isRepeat)
+  if held[key] then
+    held[key]()
+  elseif pressed[key] and not isRepeat then
+    pressed[key]()
+  end
+end
+
+-- Thumbstick position with a dead zone, keeping only the dominant axis so that a slightly
+-- diagonal push does one thing.
+local function stick(hand)
+  local x, y = lovr.headset.getAxis(hand, 'thumbstick')
+  x, y = x or 0, y or 0
+  if math.abs(x) > math.abs(y) then y = 0 else x = 0 end
+  local function curve(v)
+    local a = math.max(0, math.abs(v) - .15) / .85
+    return (v < 0 and -1 or 1) * a * a
+  end
+  return curve(x), curve(y)
+end
+
+local dayReady = true
+
+function M.update(dt)
+  for _, b in ipairs(buttons) do
+    if lovr.headset.wasPressed(b[1], b[2]) then b[3]() end
+  end
+
+  local x, y = stick('hand/left')
+  if x ~= 0 then settings.heading = settings.heading - x * math.rad(60) * dt end
+  if y ~= 0 then settings.changeLimit(y * 2 * dt) end
+
+  x, y = stick('hand/right')
+  if x ~= 0 then clock.shift(x * 3 / 24 * dt) end
+  -- One day per flick
+  if math.abs(y) > .5 and dayReady then
+    clock.shift(y > 0 and 1 or -1)
+    dayReady = false
+  elseif math.abs(y) < .2 then
+    dayReady = true
+  end
+end
+
+return M
