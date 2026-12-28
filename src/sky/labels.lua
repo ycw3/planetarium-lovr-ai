@@ -1,4 +1,4 @@
--- Names on the sky, kept upright for the viewer wherever they are looking.
+-- Names on the sky, level with the horizon. They stay put when the viewer's head moves.
 
 local common = require 'src.sky.common'
 local settings = require 'src.settings'
@@ -9,17 +9,17 @@ local METRES_PER_DEGREE = common.DISTANCE * math.tan(math.rad(1))
 local EDGE = math.cos(math.rad(70)) -- anything further from where the viewer is looking is out of sight
 local HORIZON = math.sin(math.rad(-1))
 
-local up, forward
+local forward
 
 -- Call once per frame, before drawing
 function M.update()
   local head = quaternion(-settings.heading, 0, 1, 0) * quaternion(lovr.headset.getOrientation('head'))
-  up, forward = head * vector(0, 1, 0), head * vector(0, 0, -1)
+  forward = head * vector(0, 0, -1)
 end
 
 -- Move to a direction in the horizon frame, for drawing in metres with x to the right and y up
 function M.place(pass, x, y, z)
-  pass:transform(common.placement(x, y, z, common.facing(x, y, z, up.x, up.y, up.z)))
+  pass:transform(common.placement(x, y, z, common.facing(x, y, z, 0, 1, 0)))
 end
 
 -- Write a name with letters about `size` degrees high, `offset` degrees above a direction
