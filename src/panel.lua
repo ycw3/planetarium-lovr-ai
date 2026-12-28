@@ -1,33 +1,24 @@
--- Floating status panel with the date, place, surroundings and controls.
+-- The floating control panel: where it is, pointing at it and drawing it. See menu.lua for what is
+-- on it.
 
-local clock = require 'src.clock'
+local menu = require 'src.menu'
 local settings = require 'src.settings'
-local time = require 'src.astro.time'
 
 local M = {}
 
-local DISTANCE, DROP = 1.3, .75 -- metres in front of and below the eyes
-local WIDTH, HEIGHT = 1.15, .5
+local DISTANCE, DROP = 1.35, .78 -- metres in front of and below the eyes
+local REPEAT_DELAY, REPEAT_INTERVAL = .4, .09 -- seconds, for buttons held down
 
-local desktopHelp = [[
-space  pause      , .  speed      n  now
-[ ]  hour      ; '  day      - =  star visibility
-c  constellations      m  nebulae      t  names
-z x  turn sky      l  location
-g  see through ground      h  hide panel]]
+local anchor, angle -- the panel is placed relative to this point and direction
+local following = false
+local center, orientation
 
-local questHelp = [[
-Right stick:  time, flick up/down for a day, click for speed
-Left stick:  turn sky, up/down for star visibility, click for names
-A  pause    B  now    X  constellations    Y  see through ground
-Left trigger  nebulae    Left grip  location    Right grip  hide panel]]
-
-local figures = { all = 'All constellations', pointed = 'Constellation you point at', off = 'No constellations' }
-
-local days = { 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' }
-local months = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' }
-
-local angle, following = nil, false
+local widgets, texts = {}, {}
+local cursor        -- { x, y } on the panel, or nil when not pointing at it
+local hovered       -- widget under the cursor
+local held          -- id of the widget being pressed, or false for a press on the panel's background
+local heldFor, nextRepeat = 0, 0
+local dragging = false -- a press that started on the sky, which must not press buttons it passes over
 
 -- Yaw of the head, 0 facing -z
 local function headYaw()
@@ -35,49 +26,165 @@ local function headYaw()
   return math.atan2(-x, -z)
 end
 
--- Follow the head, but only once it has turned well away, so the panel can be looked at.
-function M.update(dt)
-  local target = headYaw()
-  angle = angle or target
-  local difference = (target - angle + math.pi) % (2 * math.pi) - math.pi
-  if math.abs(difference) > math.rad(50) then following = true end
-  if math.abs(difference) < math.rad(3) then following = false end
-  if following then angle = angle + difference * (1 - math.exp(-5 * dt)) end
+-- Follow the viewer, but only once they turn or move well away, so that the panel stays still
+-- while they look at it. It never moves while being pointed at.
+local function place(dt)
+  local head, yaw = vector(lovr.headset.getPosition('head')), headYaw()
+  if not anchor then anchor, angle = head, yaw end
+  local turn = (yaw - angle + math.pi) % (2 * math.pi) - math.pi
+  local distance = (head - anchor):length()
+  if math.abs(turn) > math.rad(50) or distance > .35 then following = true end
+  if math.abs(turn) < math.rad(3) and distance < .03 then following = false end
+  if following and not cursor then
+    local step = 1 - math.exp(-5 * dt)
+    angle = angle + turn * step
+    anchor = anchor + (head - anchor) * step
+  end
+  local facing = quaternion(angle, 0, 1, 0)
+  center = anchor + facing * vector(0, -DROP, -DISTANCE)
+  orientation = facing * quaternion(-math.atan2(DROP, DISTANCE), 1, 0, 0)
 end
 
-local function describeTime()
-  local place = settings.location()
-  local offset = time.offset(clock.ut, place)
-  local c = time.toCalendar(clock.ut + offset / 24)
-  local date = ('%s %s %d, %s'):format(days[c.weekday], months[c.month], c.day, c.year > 0 and c.year or (1 - c.year) .. ' BC')
-  local hour = ('%d:%02d %s'):format((c.hour + 11) % 12 + 1, c.minute, c.hour < 12 and 'AM' or 'PM')
-  return date, hour, ('UTC%+d'):format(offset)
+local function find(id)
+  for _, widget in ipairs(widgets) do
+    if widget.id == id then return widget end
+  end
+end
+
+local function press(widget)
+  if widget.set then
+    widget.set(math.max(0, math.min(1, (cursor[1] - widget.x) / widget.w + .5)))
+  else
+    widget.action(heldFor)
+  end
+end
+
+local function buzz(hand, strength, duration)
+  if lovr.headset.isActive() then lovr.headset.vibrate(hand, strength, duration) end
+end
+
+-- `ray` is where the viewer points: { origin, direction, hand }, or nil. `down` is whether the
+-- trigger or mouse button is held.
+function M.update(dt, ray, down)
+  if not settings.panel then
+    cursor, hovered, held = nil, nil, nil
+    dragging = down
+    anchor = nil -- appear in front of the viewer next time
+    return
+  end
+  place(dt)
+  widgets, texts = menu.build(lovr.headset.isActive())
+
+  local before = hovered and hovered.id
+  cursor, hovered = nil, nil
+  if ray then
+    local back = orientation:conjugate()
+    local from, along = back * (ray.origin - center), back * ray.direction
+    if along.z < -1e-3 and from.z > 0 then
+      local t = -from.z / along.z
+      local x, y = from.x + along.x * t, from.y + along.y * t
+      if math.abs(x) <= menu.WIDTH / 2 and math.abs(y) <= menu.HEIGHT / 2 then
+        cursor = { x, y, distance = t }
+        hovered = menu.at(widgets, x, y)
+      end
+    end
+  end
+  if hovered and hovered.id ~= before then buzz(ray.hand, .15, .01) end
+
+  if not down then
+    held = nil
+    dragging = false
+  elseif held == nil and not dragging then
+    if not cursor then
+      dragging = true
+    else
+      held, heldFor, nextRepeat = hovered and hovered.id or false, 0, REPEAT_DELAY
+      if hovered then
+        press(hovered)
+        buzz(ray.hand, .5, .02)
+      end
+    end
+  elseif held then
+    heldFor = heldFor + dt
+    local widget = find(held)
+    if widget and widget.set and cursor then
+      press(widget)
+    elseif widget and widget.held and hovered == widget and heldFor > nextRepeat then
+      nextRepeat = nextRepeat + REPEAT_INTERVAL
+      press(widget)
+    end
+  end
+
+  -- Show the effect of a press right away
+  if held then
+    widgets, texts = menu.build(lovr.headset.isActive())
+    hovered = hovered and find(hovered.id)
+  end
+end
+
+-- Whether the viewer is pointing at the panel, or at the sky behind it
+function M.isHovered()
+  return cursor ~= nil
+end
+
+-- Whether a press now is for the panel, or for dragging the sky
+function M.takesPress()
+  return held ~= nil or cursor ~= nil and not dragging
+end
+
+-- How far away the pointed-at spot on the panel is
+function M.getDistance()
+  return cursor and cursor.distance
+end
+
+local colors = { bright = { .90, .90, .95 }, normal = { .45, .50, .60 }, dim = { .34, .38, .47 } }
+
+local function drawButton(pass, w)
+  if w == hovered then
+    pass:setColor(w.on and .13 or .085, w.on and .24 or .11, w.on and .48 or .17)
+  elseif w.on then
+    pass:setColor(.07, .14, .30)
+  else
+    pass:setColor(.034, .041, .063)
+  end
+  pass:roundrect(w.x, w.y, 0, w.w, w.h, 0, 0, 0, 1, 0, .014, 4)
+  if w.on then pass:setColor(.95, .97, 1) else pass:setColor(.62, .67, .77) end
+  pass:text(w.text, w.x, w.y, 0, w.size or .038)
+end
+
+local function drawSlider(pass, w)
+  local left = w.x - w.w / 2
+  pass:setColor(.022, .027, .042)
+  pass:roundrect(w.x, w.y, 0, w.w, .02, 0, 0, 0, 1, 0, .01, 4)
+  if w.value > .02 then
+    pass:setColor(.10, .20, .42)
+    pass:roundrect(left + w.w * w.value / 2, w.y, 0, w.w * w.value, .02, 0, 0, 0, 1, 0, .01, 4)
+  end
+  local bright = w == hovered or held == w.id
+  pass:setColor(bright and .8 or .45, bright and .88 or .55, bright and 1 or .75)
+  pass:circle(left + w.w * w.value, w.y, 0, .024)
 end
 
 function M.draw(pass)
-  if not settings.panel or not angle then return end
-  local x, y, z = lovr.headset.getPosition('head')
-  local date, hour, zone = describeTime()
-
+  if not settings.panel or not center then return end
   pass:push()
-  pass:translate(x, y, z)
-  pass:rotate(angle, 0, 1, 0)
-  pass:translate(0, -DROP, -DISTANCE)
-  pass:rotate(-math.atan2(DROP, DISTANCE), 1, 0, 0)
+  pass:translate(center)
+  pass:rotate(orientation)
 
   pass:setColor(.004, .005, .009, .97)
-  pass:plane(0, 0, 0, WIDTH, HEIGHT)
-  local left, top = -WIDTH / 2 + .05, HEIGHT / 2 - .04
-  local wrap, right = 0, WIDTH / 2 - .05
-  pass:setColor(.9, .9, .95)
-  pass:text(hour .. '   ' .. date, left, top, .001, .062, 0, 0, 1, 0, wrap, 'left', 'top')
-  pass:setColor(.45, .5, .6)
-  pass:text(settings.location().name .. ', ' .. zone, left, top - .085, .001, .036, 0, 0, 1, 0, wrap, 'left', 'top')
-  pass:text(clock.describeSpeed(), right, top - .085, .001, .036, 0, 0, 1, 0, wrap, 'right', 'top')
-  pass:text(('Stars to magnitude %.1f, %s'):format(settings.limit, settings.surroundings()), left, top - .14, .001, .036, 0, 0, 1, 0, wrap, 'left', 'top')
-  pass:text(figures[settings.figures], right, top - .14, .001, .036, 0, 0, 1, 0, wrap, 'right', 'top')
-  pass:setColor(.40, .44, .52)
-  pass:text(lovr.headset.isActive() and questHelp or desktopHelp, left, top - .215, .001, .03, 0, 0, 1, 0, wrap, 'left', 'top')
+  pass:roundrect(0, 0, 0, menu.WIDTH, menu.HEIGHT, 0, 0, 0, 1, 0, .03, 6)
+  for _, w in ipairs(widgets) do
+    if w.set then drawSlider(pass, w) else drawButton(pass, w) end
+  end
+  for _, t in ipairs(texts) do
+    pass:setColor(colors[t.color])
+    pass:text(t.text, t.x, t.y, 0, t.size, 0, 0, 1, 0, 0, t.align, 'top')
+  end
+  if cursor then
+    pass:setColor(1, 1, 1, .9)
+    pass:circle(cursor[1], cursor[2], 0, .007)
+  end
+  pass:setColor(1, 1, 1)
   pass:pop()
 end
 

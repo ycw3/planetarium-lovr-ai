@@ -215,5 +215,88 @@ do
   check(ok, 'daylight saving transitions')
 end
 
+-- Clock, settings and panel
+do
+  local clock = require 'src.clock'
+  local locations = require 'src.astro.locations'
+  local menu = require 'src.menu'
+  local settings = require 'src.settings'
+  local sf = locations[1]
+
+  local function at(...) clock.shift(time.fromCalendar(...) - clock.ut) end
+  local function shows(...)
+    local c = clock.civil(settings.location())
+    local want = { ... }
+    for i, field in ipairs { 'year', 'month', 'day', 'hour', 'minute' } do
+      if want[i] and c[field] ~= want[i] then return false end
+    end
+    return true, c
+  end
+
+  at(2027, 1, 31, 20) -- noon in San Francisco
+  clock.adjust('month', 1, sf)
+  check(shows(2027, 2, 28, 12, 0), 'a month after January 31 is February 28')
+  clock.adjust('month', 1, sf)
+  check(shows(2027, 3, 28, 12, 0), 'changing the month keeps the time across daylight saving')
+  at(2028, 2, 29, 20)
+  clock.adjust('year', -1, sf)
+  check(shows(2027, 2, 28, 12, 0), 'a year before February 29 is February 28')
+  at(2027, 1, 1, 20)
+  clock.adjust('month', -1, sf)
+  check(shows(2026, 12, 1, 12, 0), 'months wrap to the previous year')
+  clock.adjust('day', -1, sf)
+  check(shows(2026, 11, 30, 12, 0), 'days wrap to the previous month')
+  clock.tonight(sf)
+  check(shows(nil, nil, nil, 21, 0) and not clock.live, 'tonight is 9 PM')
+
+  -- Jumping by days must hold the stars still
+  at(2027, 1, 1, 5)
+  for _ = 1, 4 do clock.changeSpeed(1) end
+  local before = ephemeris.observe(clock.ut, 37, -122)
+  local start = clock.ut
+  for _ = 1, 100 do clock.update(.1) end
+  local after = ephemeris.observe(clock.ut, 37, -122)
+  local drift = 0
+  for i = 1, 9 do drift = math.max(drift, math.abs(before[i] - after[i])) end
+  check(clock.ut - start > 95 and drift < 1e-3, 'jumping by days holds the stars still', ('%.0f days, drift %.4f'):format(clock.ut - start, drift))
+  clock.now()
+
+  -- Settings survive a round trip, and damaged files are ignored
+  settings.setLocation(locations[13])
+  settings.limit, settings.figures, settings.labels = 3.25, 'pointed', false
+  local text = settings.serialize()
+  settings.setLocation(sf)
+  settings.limit, settings.figures, settings.labels = 6, 'all', true
+  settings.parse(text)
+  check(settings.location().name == 'Delhi' and settings.limit == 3.25 and settings.figures == 'pointed' and not settings.labels, 'settings round trip')
+  settings.setCoordinates(-45.04, 190)
+  text = settings.serialize()
+  settings.setLocation(sf)
+  settings.parse(text)
+  check(settings.location().name == '45.0° S, 170.0° W' and settings.location().offset == -11, 'custom location round trip', settings.location().name)
+  settings.parse('limit = 99\nfigures = banana\nlabels = maybe\nlatitude = 500\nlongitude = 3\nlocation = Atlantis\n\0garbage')
+  check(settings.limit == 6.5 and settings.figures == 'pointed' and not settings.labels and settings.location().latitude == -45, 'invalid settings are ignored')
+  settings.setLocation(sf)
+
+  -- Every widget on every tab is on the panel, clear of the others, and works
+  local problems, count = {}, 0
+  for _, tab in ipairs { 'Time', 'Place', 'Sky', 'Help' } do
+    menu.tab = tab
+    local widgets = menu.build(true)
+    for i, a in ipairs(widgets) do
+      count = count + 1
+      if math.abs(a.x) + a.w / 2 > menu.WIDTH / 2 or math.abs(a.y) + a.h / 2 > menu.HEIGHT / 2 then problems[#problems + 1] = a.id .. ' sticks out' end
+      for j = i + 1, #widgets do
+        local b = widgets[j]
+        if math.abs(a.x - b.x) < (a.w + b.w) / 2 and math.abs(a.y - b.y) < (a.h + b.h) / 2 then problems[#problems + 1] = a.id .. ' overlaps ' .. b.id end
+      end
+      if menu.at(widgets, a.x, a.y) ~= a then problems[#problems + 1] = a.id .. ' cannot be hit' end
+      if a.set then a.set(.5) else a.action(0) end
+      menu.tab = tab
+    end
+  end
+  check(#problems == 0, 'panel buttons', #problems == 0 and count .. ' buttons' or table.concat(problems, ', '))
+end
+
 print(failures == 0 and '\nAll tests passed' or '\n' .. failures .. ' test(s) failed')
 os.exit(failures == 0 and 0 or 1)

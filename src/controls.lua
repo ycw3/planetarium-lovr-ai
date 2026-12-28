@@ -15,8 +15,8 @@ end
 local held = {
   ['['] = function() clock.shift(-1 / 24) end,
   [']'] = function() clock.shift(1 / 24) end,
-  [';'] = function() clock.shift(-1) end,
-  ['\''] = function() clock.shift(1) end,
+  [';'] = function() clock.adjust('day', -1, settings.location()) end,
+  ['\''] = function() clock.adjust('day', 1, settings.location()) end,
   ['-'] = function() settings.changeLimit(-.1) end,
   ['='] = function() settings.changeLimit(.1) end,
   z = function() settings.heading = settings.heading + math.rad(2) end,
@@ -69,13 +69,20 @@ local function stick(hand)
   return curve(x), curve(y)
 end
 
+-- Whether the button for pressing things on the panel is held
+function M.isSelecting(hand)
+  if not lovr.headset.isActive() then return lovr.system.isMouseDown(1) end
+  return hand ~= nil and lovr.headset.isDown(hand, 'trigger') or false
+end
+
 local dayReady = true
 
-function M.update(dt)
+-- `hand` is the one that points, whose trigger is for the panel (see panel.lua)
+function M.update(dt, hand)
   -- The desktop simulator presses the left trigger on a right click, so it has no buttons here
   if lovr.headset.isActive() then
     for _, b in ipairs(buttons) do
-      if lovr.headset.wasPressed(b[1], b[2]) then b[3]() end
+      if lovr.headset.wasPressed(b[1], b[2]) and not (b[1] == hand and b[2] == 'trigger') then b[3]() end
     end
   end
 
@@ -87,7 +94,7 @@ function M.update(dt)
   if x ~= 0 then clock.shift(x * 3 / 24 * dt) end
   -- One day per flick
   if math.abs(y) > .5 and dayReady then
-    clock.shift(y > 0 and 1 or -1)
+    clock.adjust('day', y > 0 and 1 or -1, settings.location())
     dayReady = false
   elseif math.abs(y) < .2 then
     dayReady = true

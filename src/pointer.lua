@@ -23,19 +23,32 @@ function M.load()
   ]])
 end
 
--- The simulator moves the left hand with the mouse. In the headset, prefer the right one.
-local function device()
-  if not lovr.headset.isActive() then return 'hand/left/point' end
-  for _, name in ipairs { 'hand/right/point', 'hand/left/point' } do
-    if lovr.headset.isTracked(name) then return name end
+-- Where the viewer points: { origin, direction, hand }, or nil without a controller.
+function M.ray()
+  if not lovr.headset.isActive() then
+    -- The simulator moves the left hand with the mouse, keeping it in line with the cursor
+    return {
+      origin = vector(lovr.headset.getPosition('head')),
+      direction = vector(lovr.headset.getDirection('hand/left/point')),
+      hand = 'hand/left'
+    }
+  end
+  for _, hand in ipairs { 'hand/right', 'hand/left' } do
+    if lovr.headset.isTracked(hand .. '/point') then
+      return {
+        origin = vector(lovr.headset.getPosition(hand .. '/point')),
+        direction = vector(lovr.headset.getDirection(hand .. '/point')),
+        hand = hand
+      }
+    end
   end
 end
 
-function M.update(sky)
+-- `ray` is from the function above, or nil when it should not point at the sky.
+function M.update(sky, ray)
   M.constellation, M.found, direction = nil, nil, nil
-  local hand = device()
-  if not hand then return end
-  direction = quaternion(-settings.heading, 0, 1, 0) * vector(lovr.headset.getDirection(hand))
+  if not ray then return end
+  direction = quaternion(-settings.heading, 0, 1, 0) * ray.direction
   if direction.y < 0 and not settings.seeThroughGround then
     direction = nil
     return
@@ -90,15 +103,11 @@ function M.draw(pass)
   pass:pop()
 end
 
--- A short beam from the controller, to show where it points
-function M.drawBeam(pass)
-  if not lovr.headset.isActive() then return end
-  local hand = device()
-  if not hand then return end
-  local from = vector(lovr.headset.getPosition(hand))
-  local along = vector(lovr.headset.getDirection(hand))
+-- A beam from the controller to show where it points, `length` metres long
+function M.drawBeam(pass, ray, length)
+  if not ray or not lovr.headset.isActive() then return end
   pass:setColor(.5, .6, .8, .5)
-  pass:line(from + along * .05, from + along * .6)
+  pass:line(ray.origin + ray.direction * .05, ray.origin + ray.direction * length)
   pass:setColor(1, 1, 1)
 end
 

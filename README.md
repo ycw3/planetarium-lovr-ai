@@ -30,6 +30,12 @@ If `adb` is not on your `PATH`, give its location: `ADB=~/Downloads/platform-too
 
 ## Controls
 
+The panel in front of you sets the date, time, place and everything about the sky: point the right
+controller at a button and pull the trigger, or click it with the mouse. Hold a `+` or `-` to go faster.
+Settings are saved, except the date and which way the sky is turned.
+
+There are also shortcuts:
+
 | Action | Keyboard | Quest |
 |---|---|---|
 | Look around | drag with the mouse | turn your head |
@@ -39,16 +45,18 @@ If `adb` is not on your `PATH`, give its location: `ADB=~/Downloads/platform-too
 | Names | `t` | click left stick |
 | Back or forward an hour | `[` `]` | right stick left/right (continuous) |
 | Back or forward a day | `;` `'` | flick right stick down/up |
-| Slower or faster time | `,` `.` | click right stick (faster only) |
+| Slower or faster time, up to 10 days per second | `,` `.` | click right stick (faster only) |
 | Pause | `space` | A |
 | Return to now | `n` | B |
 | Fewer or more stars | `-` `=` | left stick down/up |
 | Turn the sky, to line it up with real north | `z` `x` | left stick left/right |
-| Next location | `l` | left grip |
+| Next city | `l` | left grip |
 | See through the ground | `g` | Y |
-| Status panel | `h` | right grip |
+| Hide or show the panel | `h` | right grip |
 
 To test yourself, turn names off and constellations to "only where you point": guess, then point to check.
+
+At 10 days per second the stars hold still, so you can watch the planets move among them.
 
 Marker colours: green for nebulae, blue for star clusters, pink for galaxies.
 
@@ -59,13 +67,15 @@ between 1973 and 2026. The Sun, Moon and planets agree to about a third of an ar
 1/90 of the Moon's width. Atmospheric refraction is included. Star positions leave out aberration, which
 shifts them by up to the same amount.
 
-Times before a region adopted its current daylight saving dates (2007 in the US) use standard time.
+Clock times use each city's current daylight saving rules back to the year they were adopted (2007 in the
+US), and standard time before that. Custom coordinates use the time zone their longitude suggests.
 
 ## Layout
 
 - `src/astro/`: astronomy in plain Lua, independent of LÖVR
 - `src/sky/`: rendering
-- `src/catalog.lua`, `src/identify.lua`: what is where in the sky, also independent of LÖVR
+- `src/catalog.lua`, `src/identify.lua`, `src/menu.lua`: what is where in the sky and on the panel, also
+  independent of LÖVR
 - `tools/`: Python scripts that generate `data/`, `tests/reference.lua` and the tables in `src/astro/`
 
 ## Credits

@@ -15,8 +15,10 @@ local settings = require 'src.settings'
 local stars = require 'src.sky.stars'
 
 local sky -- positions for the current instant
+local ray -- where the viewer points
 
 function lovr.load()
+  settings.load()
   lovr.system.setKeyRepeat(true)
   background.load()
   stars.load()
@@ -26,14 +28,27 @@ function lovr.load()
   pointer.load()
 end
 
+-- Dragging the mouse turns the view in the desktop simulator, except when it presses the panel
+local simulate = lovr.simulate
+function lovr.simulate(dt)
+  if not (controls.isSelecting() and panel.takesPress()) then simulate(dt) end
+end
+
 function lovr.update(dt)
-  controls.update(dt)
+  ray = pointer.ray()
+  local hand = ray and ray.hand
+  controls.update(dt, hand)
+  panel.update(dt, ray, controls.isSelecting(hand))
   clock.update(dt)
   local place = settings.location()
   local list, matrix = ephemeris.bodies(clock.ut, place.latitude, place.longitude)
   sky = { bodies = list, matrix = matrix, years = clock.ut / 365.25 }
-  pointer.update(sky)
-  panel.update(dt)
+  pointer.update(sky, not panel.isHovered() and ray or nil)
+  settings.autosave(dt)
+end
+
+function lovr.quit()
+  settings.save()
 end
 
 function lovr.draw(pass)
@@ -55,8 +70,8 @@ function lovr.draw(pass)
   background.drawCompass(pass)
   pointer.draw(pass)
   pass:pop()
-  pointer.drawBeam(pass)
   panel.draw(pass)
+  pointer.drawBeam(pass, ray, panel.getDistance() or .6)
 end
 
 function lovr.keypressed(key, _, isRepeat)
