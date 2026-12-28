@@ -9,6 +9,7 @@ local controls = require 'src.controls'
 local deepsky = require 'src.sky.deepsky'
 local ephemeris = require 'src.astro.ephemeris'
 local labels = require 'src.sky.labels'
+local light = require 'src.light'
 local panel = require 'src.panel'
 local pointer = require 'src.pointer'
 local settings = require 'src.settings'
@@ -43,6 +44,8 @@ function lovr.update(dt)
   local place = settings.location()
   local list, matrix = ephemeris.bodies(clock.ut, place.latitude, place.longitude)
   sky = { bodies = list, matrix = matrix, years = clock.ut / 365.25 }
+  sky.light = settings.daylight and light.compute(list.sun.altitude, settings.limit)
+    or { limit = settings.limit, day = 0, dusk = 0 }
   pointer.update(sky, not panel.isHovered() and ray or nil)
   settings.autosave(dt)
 end
@@ -55,18 +58,18 @@ function lovr.draw(pass)
   -- The sky is centred on the viewer, so it never gets closer when they move. It is drawn back
   -- to front without depth, with the ground covering whatever is below the horizon.
   local x, y, z = lovr.headset.getPosition('head')
-  labels.update()
+  labels.update(sky)
   pass:setDepthTest()
   pass:setDepthWrite(false)
   pass:push()
   pass:translate(x, y, z)
   pass:rotate(settings.heading, 0, 1, 0)
-  background.drawSky(pass)
+  background.drawSky(pass, sky)
   deepsky.draw(pass, sky, pointer.described('deepsky'))
   constellations.draw(pass, sky, pointer.constellation, pointer.described('star'))
   stars.draw(pass, sky)
   bodies.draw(pass, sky, pointer.described('body'))
-  background.drawGround(pass, y)
+  background.drawGround(pass, sky, y)
   background.drawCompass(pass)
   pointer.draw(pass)
   pass:pop()

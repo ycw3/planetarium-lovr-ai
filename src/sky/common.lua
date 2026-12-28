@@ -20,6 +20,12 @@ M.glsl = [[
     return vec3(d.xz * cos(lifted) / max(length(d.xz), 1e-6), sin(lifted)).xzy;
   }
 
+  // Magnitudes of light lost to the air. Keep in sync with light.lua
+  float extinction(vec3 direction) {
+    float s = abs(direction.y);
+    return .2 * (1. / (s + .025 * exp(-11. * s)) - 1.);
+  }
+
   // Rotation only, so there is no parallax between the eyes
   vec4 project(vec3 direction) {
     return Projection * vec4(mat3(View) * mat3(Transform) * direction, 1.);
@@ -30,10 +36,15 @@ M.glsl = [[
   }
 ]]
 
--- Set the uniforms above. `sky.matrix` is a flat row-major 3x3 matrix.
-function M.send(pass, sky)
+-- `sky.matrix` is a flat row-major 3x3 matrix.
+function M.sendMatrix(pass, sky)
   local m = sky.matrix
   pass:send('ToHorizon', mat4(m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, m[3], m[6], m[9], 0, 0, 0, 0, 1))
+end
+
+-- Set the uniforms above
+function M.send(pass, sky)
+  M.sendMatrix(pass, sky)
   pass:send('Years', sky.years)
 end
 

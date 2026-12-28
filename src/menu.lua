@@ -179,6 +179,13 @@ function M.build(isHeadset)
     row(y, .08, middle, RIGHT, items)
 
     y = y - .1
+    heading('Daylight', y)
+    row(y, .08, middle, RIGHT, {
+      { 'daylight off', 'Always night', function() settings.daylight = false end, { on = not settings.daylight } },
+      { 'daylight on', 'Follow the Sun', function() settings.daylight = true end, { on = settings.daylight } }
+    })
+
+    y = y - .1
     heading('Turn the sky', y)
     local function turn(direction)
       return function() settings.heading = settings.heading - direction * math.rad(2) end

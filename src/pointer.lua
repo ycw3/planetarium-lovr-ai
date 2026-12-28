@@ -54,7 +54,7 @@ function M.update(sky, ray)
     return
   end
   M.constellation, M.found = identify.find(sky, direction.x, direction.y, direction.z, {
-    limit = settings.limit,
+    limit = sky.light.limit,
     figures = settings.figures ~= 'off',
     deepsky = settings.deepsky
   })

@@ -35,7 +35,7 @@ local vertex = common.glsl .. [[
     if (Glow) {
       // The eye copes with light being spread out better than its surface brightness suggests, so
       // brightness only falls with the square root of the radius.
-      float excess = Limit - Magnitude;
+      float excess = Limit - Magnitude - extinction(normalize(mat3(ToHorizon) * VertexPosition.xyz));
       float radius = degrees(sqrt(length(Major) * length(Minor))) * 60.;
       tint.rgb = mix(vec3(1.), Tint.rgb, .3);
       tint.a = .28 * pow(10., .2 * excess) / sqrt(radius) * smoothstep(-1., 1., excess);
@@ -74,9 +74,10 @@ function M.load()
     local s, c = math.sin(math.rad(o.angle)), math.cos(math.rad(o.angle))
     local a, b = math.rad(o.major / 120), math.rad(o.minor / 120)
 
-    -- The stars of large open clusters are drawn themselves, so a glow would count them twice
+    -- The stars of large open clusters are drawn themselves, and the Magellanic Clouds are in the
+    -- map of the Milky Way, so a glow would count them twice
     local magnitude = o.magnitude or 99
-    if o.kind == 'open cluster' and o.major > 60 then magnitude = 99 end
+    if o.major > 60 and o.kind == 'open cluster' or o.name and o.name:find('Magellanic') then magnitude = 99 end
 
     local color = colors[o.group]
     local first = #vertices
@@ -103,7 +104,7 @@ local function drawMesh(pass, sky, shader, extent, smallest)
   common.send(pass, sky)
   pass:send('Extent', extent)
   pass:send('Smallest', smallest)
-  pass:send('Limit', settings.limit)
+  pass:send('Limit', sky.light.limit)
   pass:send('Glow', shader == glowShader)
   pass:draw(mesh)
   pass:setShader()
@@ -122,7 +123,7 @@ function M.draw(pass, sky, skip)
     if o.label and i ~= skip then
       local p, c = o.position, colors[o.group]
       local x, y, z = ephemeris.refract(ephemeris.apply(sky.matrix, p[1], p[2], p[3]))
-      pass:setColor(c[1] * .6, c[2] * .6, c[3] * .6)
+      labels.setColor(pass, c[1] * .6, c[2] * .6, c[3] * .6)
       -- Above the marker, but no further than 2 degrees for the very large ones
       labels.draw(pass, o.name or o.code, x, y, z, .85, math.min(2, math.max(.4, o.minor / 120)) + .7)
     end

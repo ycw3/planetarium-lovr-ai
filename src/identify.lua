@@ -2,6 +2,7 @@
 
 local catalog = require 'src.catalog'
 local ephemeris = require 'src.astro.ephemeris'
+local light = require 'src.light'
 
 local M = {}
 
@@ -142,10 +143,12 @@ function M.find(sky, px, py, pz, options)
     end
   end
 
+  -- The pointer's surroundings are close enough to all have about the same air in front of them
+  local limit = options.limit - light.extinction(py)
   local years, reach2 = sky.years, (2 * math.sin(math.rad(REACH) / 2)) ^ 2
   for i = 1, catalog.count do
     local magnitude = catalog.magnitude[i]
-    if magnitude <= options.limit or options.figures and catalog.figure[i] then
+    if magnitude <= limit or options.figures and catalog.figure[i] then
       local x, y, z = catalog.position(i, years)
       local dx, dy, dz = x - ex, y - ey, z - ez
       local chord2 = dx * dx + dy * dy + dz * dz

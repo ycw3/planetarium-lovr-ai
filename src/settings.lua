@@ -9,6 +9,7 @@ local M = {
   deepsky = true,        -- markers for nebulae, clusters and galaxies
   labels = true,         -- names of everything
   seeThroughGround = false,
+  daylight = false,      -- let the Sun light the sky and hide stars; otherwise it is always night
   panel = true
 }
 
@@ -90,7 +91,7 @@ end
 -- Saving. The file has a `name = value` line for each setting. The heading is left out because the
 -- headset may face another way next time, and the panel because a hidden one is easy to forget.
 
-local flags = { 'deepsky', 'labels', 'seeThroughGround' }
+local flags = { 'deepsky', 'labels', 'seeThroughGround', 'daylight' }
 
 function M.serialize()
   local lines = { ('limit = %.2f'):format(M.limit), 'figures = ' .. M.figures }

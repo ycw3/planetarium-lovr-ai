@@ -24,6 +24,7 @@ function M.load()
 
     uniform float Selected; // index of the constellation to highlight, or 0
     uniform float Alpha;    // of the others
+    uniform float Day;
 
     vec3 place(vec3 position, vec3 motion) {
       return refractAir(normalize(mat3(ToHorizon) * (position + motion * Years)));
@@ -40,6 +41,7 @@ function M.load()
 
       bool selected = abs(Info.z - Selected) < .5;
       tint = selected ? vec4(.36, .55, .90, .85) : vec4(.16, .27, .46, Alpha);
+      tint.rgb = mix(tint.rgb, vec3(.75, .85, 1.), .6 * Day);
       side = Info.x;
       float halfWidth = max(selected ? .0013 : .0010, 1.1 / pixelsPerRadian());
       // Seen from the other end the line runs the opposite way, which flips the cross product
@@ -98,6 +100,7 @@ function M.draw(pass, sky, pointed, skip)
     common.send(pass, sky)
     pass:send('Selected', pointed and pointed.index or 0)
     pass:send('Alpha', settings.figures == 'all' and .6 or 0)
+    pass:send('Day', sky.light.day)
     pass:draw(mesh)
     pass:setShader()
   end
@@ -113,7 +116,7 @@ function M.draw(pass, sky, pointed, skip)
     for _, constellation in ipairs(catalog.constellations) do
       local selected = constellation == pointed
       if selected or settings.figures == 'all' then
-        if selected then pass:setColor(.50, .68, 1) else pass:setColor(.20, .30, .48) end
+        if selected then labels.setColor(pass, .50, .68, 1) else labels.setColor(pass, .20, .30, .48) end
         for _, p in ipairs(constellation.labels) do
           local x, y, z = toSky(p[1], p[2], p[3])
           labels.draw(pass, constellation.name:upper(), x, y, z, 1.5, 0)
@@ -122,7 +125,7 @@ function M.draw(pass, sky, pointed, skip)
     end
   end
 
-  pass:setColor(.42, .44, .50)
+  labels.setColor(pass, .42, .44, .50)
   for _, star in ipairs(brightNames) do
     if star[1] ~= skip then
       local x, y, z = toSky(catalog.position(star[1], sky.years))

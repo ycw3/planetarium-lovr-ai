@@ -174,6 +174,24 @@ do
   print(('      identification takes %.2f ms'):format((os.clock() - start) * 5))
 end
 
+-- Daylight and air
+do
+  local light = require 'src.light'
+  local previous, ok = light.compute(-90, 6.5), true
+  check(previous.limit == 6.5 and previous.day == 0 and previous.dusk == 0, 'the Sun has no effect at night')
+  for altitude = -89.5, 90, .5 do
+    local now = light.compute(altitude, 6.5)
+    ok = ok and now.limit <= previous.limit and previous.limit - now.limit < .4 and now.day >= previous.day and now.dusk >= 0 and now.dusk <= 1
+    previous = now
+  end
+  check(ok and previous.day == 1 and previous.limit == -4.5, 'daylight grows smoothly as the Sun rises')
+  check(light.compute(10, 3).limit < -4 and light.compute(-20, 3).limit == 3, 'city limits still apply at night')
+  local function lost(degrees) return light.extinction(math.sin(math.rad(degrees))) end
+  -- Published values for 0.2 magnitudes per air mass: 0.2 lost at 30 degrees, about 0.9 at 10
+  check(lost(90) < .001 and math.abs(lost(30) - .2) < .01 and math.abs(lost(10) - .92) < .05 and lost(0) > 5, 'stars dim near the horizon',
+    ('%.2f at 30 degrees, %.2f at 10, %.1f at 0'):format(lost(30), lost(10), lost(0)))
+end
+
 -- Calendar
 do
   local ok = true

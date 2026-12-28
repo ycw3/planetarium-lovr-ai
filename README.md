@@ -7,8 +7,9 @@ It also runs on a desktop with a keyboard and mouse.
 - All 88 constellations, with their figures and names
 - 139 nebulae, star clusters and galaxies, including nearly all of Messier's list
 - Point at anything to see what it is, or at empty sky to see which constellation you are looking at
-- Adjustable light pollution. Constellations, planets and markers stay visible however bright it is,
-  and stars stay visible in the daytime
+- Adjustable light pollution. Constellations, planets and markers stay visible however bright it is
+- The Milky Way under a dark sky, and stars that dim and redden near the horizon
+- Always night, or daylight and twilight that follow the Sun
 
 ## Run
 
@@ -74,13 +75,14 @@ US), and standard time before that. Custom coordinates use the time zone their l
 
 - `src/astro/`: astronomy in plain Lua, independent of LÖVR
 - `src/sky/`: rendering
-- `src/catalog.lua`, `src/identify.lua`, `src/menu.lua`: what is where in the sky and on the panel, also
-  independent of LÖVR
+- `src/catalog.lua`, `src/identify.lua`, `src/light.lua`, `src/menu.lua`: what is where in the sky, what can be
+  seen and what is on the panel, also independent of LÖVR
 - `tools/`: Python scripts that generate `data/`, `tests/reference.lua` and the tables in `src/astro/`
 
 ## Credits
 
 Stars from the HYG database, constellation figures from Stellarium, and nebulae, clusters and galaxies
-from OpenNGC (all CC BY-SA 4.0, see `data/README.md`). Planet and Moon calculations from
+from OpenNGC (all CC BY-SA 4.0). Milky Way from NASA/Goddard Space Flight Center Scientific Visualization
+Studio, with Gaia DR2 data from ESA/Gaia/DPAC. See `data/README.md` for the terms. Planet and Moon calculations from
 [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT, licence in
 `src/astro/series.lua`).

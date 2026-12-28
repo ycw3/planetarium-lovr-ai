@@ -6,8 +6,8 @@ local settings = require 'src.settings'
 
 local M = {}
 
--- Matches the layout written by tools/build_catalog.py. The alpha of Tint marks stars that are
--- part of a constellation figure.
+-- Matches the layout written by tools/build_catalog.py. The alpha of Tint is 1 for stars that are
+-- part of a constellation figure and .5 for planets, which stay visible whatever the sky is like.
 M.format = {
   { 'VertexPosition', 'f32x3' },
   { 'Magnitude', 'f32' },
@@ -35,8 +35,10 @@ function M.load()
 
       // Magnitudes above the visibility limit. Brightness saturates after about 3; beyond that
       // stars grow instead, which is how glare makes them look to the eye.
-      float excess = Limit - Magnitude;
-      if (KeepFigures && Tint.a > .5) excess = max(excess, 1.2);
+      float air = extinction(d);
+      float excess = Limit - Magnitude - air;
+      if (KeepFigures && Tint.a > .9) excess = max(excess, 1.2);
+      if (abs(Tint.a - .5) < .1) excess = max(excess, 1.5);
       float brightness = smoothstep(-.3, .5, excess) * min(.13 * pow(10., .3 * excess), 1.);
       float growth = 1. + .3 * max(excess - 2.5, 0.);
 
@@ -44,6 +46,7 @@ function M.load()
 
       // Colour is only noticeable in brighter stars
       light = brightness * mix(vec3(1.), Tint.rgb, .3 + .7 * smoothstep(1., 4., excess));
+      light *= exp(-min(air, 3.) * vec3(0., .10, .28)); // low stars look redder
 
       // Rotation only, so stars have no parallax between the eyes
       vec4 position = Projection * vec4(mat3(View) * mat3(Transform) * d, 1.);
@@ -71,7 +74,7 @@ function M.drawPoints(pass, points, sky, refract)
   pass:setShader(shader)
   pass:setBlendMode('add', 'alphamultiply')
   common.send(pass, sky)
-  pass:send('Limit', settings.limit)
+  pass:send('Limit', sky.light.limit)
   pass:send('Refract', refract)
   pass:send('KeepFigures', settings.figures ~= 'off')
   pass:draw(points)

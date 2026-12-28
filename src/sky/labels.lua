@@ -10,11 +10,19 @@ local EDGE = math.cos(math.rad(70)) -- anything further from where the viewer is
 local HORIZON = math.sin(math.rad(-1))
 
 local forward
+local day = 0
 
 -- Call once per frame, before drawing
-function M.update()
+function M.update(sky)
+  day = sky.light.day
   local head = quaternion(-settings.heading, 0, 1, 0) * quaternion(lovr.headset.getOrientation('head'))
   forward = head * vector(0, 0, -1)
+end
+
+-- Set the colour for names, lighter by day so that they stand out from the bright sky
+function M.setColor(pass, r, g, b)
+  local k = .75 * day
+  pass:setColor(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k)
 end
 
 -- Move to a direction in the horizon frame, for drawing in metres with x to the right and y up
