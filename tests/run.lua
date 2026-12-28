@@ -298,7 +298,9 @@ do
 
   -- Every widget on every tab is on the panel, clear of the others, and works
   local problems, count = {}, 0
-  for _, tab in ipairs { 'Time', 'Place', 'Sky', 'Help' } do
+  local quiz = require 'src.quiz'
+  for _, tab in ipairs { 'Time', 'Place', 'Sky', 'Extras', 'Quiz', 'Quiz', 'Help' } do
+    quiz.active = not quiz.active -- the quiz has other buttons while it runs
     menu.tab = tab
     local widgets = menu.build(true)
     for i, a in ipairs(widgets) do
@@ -313,7 +315,97 @@ do
       menu.tab = tab
     end
   end
+  quiz.active, quiz.request = false, nil
   check(#problems == 0, 'panel buttons', #problems == 0 and count .. ' buttons' or table.concat(problems, ', '))
+end
+
+-- Quiz
+do
+  local catalog = require 'src.catalog'
+  local identify = require 'src.identify'
+  local quiz = require 'src.quiz'
+  local art = require 'data.art'
+  math.randomseed(1)
+
+  local ut = time.fromCalendar(2026, 1, 16, 5)
+  local bodies, matrix = ephemeris.bodies(ut, 37.7749, -122.4194)
+  local sky = { bodies = bodies, matrix = matrix, years = ut / 365.25 }
+  local options = { limit = 5.5, figures = true, deepsky = true }
+
+  for _, mode in ipairs { 'find', 'name' } do
+    for _, topic in ipairs(quiz.topics) do
+      quiz.mode, quiz.topic = mode, topic[1]
+      quiz.start(sky, 0, 0, -1)
+      local problem, seen, previous = nil, {}, nil
+      for i = 1, 60 do
+        local target = quiz.target
+        local x, y, z = quiz.direction(target, sky)
+        if y < .2 then problem = target.name .. ' is too low' end
+        if target == previous then problem = target.name .. ' twice in a row' end
+        previous = target
+        seen[target.name] = true
+        if mode == 'find' then
+          -- Pointing right at it must be correct, whatever else is close by
+          local constellation, found = identify.find(sky, x, y, z, options)
+          quiz.answer(sky, x, y, z, constellation, found)
+        else
+          local places, names = 0, {}
+          for j, choice in ipairs(quiz.choices) do
+            if names[choice.name] then problem = choice.name .. ' offered twice' end
+            names[choice.name] = true
+            if choice == target then places = places + 1; if i % 2 == 1 or quiz.answered == nil then quiz.choose(j) end end
+          end
+          if #quiz.choices ~= 4 or places ~= 1 then problem = target.name .. ' has bad choices' end
+        end
+        if quiz.answered ~= 'right' then problem = 'right answer for ' .. target.name .. ' was ' .. tostring(quiz.answered) end
+        quiz.next(sky, 0, 0, -1)
+      end
+      local count = 0
+      for _ in pairs(seen) do count = count + 1 end
+      check(not problem and quiz.right == 60 and quiz.asked == 60, ('quiz: %s, %s'):format(mode, topic[2]:lower()), problem or count .. ' different questions')
+    end
+  end
+
+  -- Wrong answers, and asking about them again
+  quiz.mode, quiz.topic = 'find', 'main'
+  quiz.start(sky, 0, 0, -1)
+  local target = quiz.target
+  local x, y, z = quiz.direction(target, sky)
+  quiz.answer(sky, -x, y, -z, identify.find(sky, -x, y, -z, options))
+  check(quiz.answered == 'wrong' and quiz.asked == 1 and quiz.right == 0 and quiz.given ~= target.name, 'quiz: a wrong answer is wrong', 'said ' .. tostring(quiz.given) .. ' for ' .. target.name)
+  quiz.answer(sky, x, y, z, identify.find(sky, x, y, z, options))
+  check(quiz.asked == 1, 'quiz: only the first answer counts')
+  local again, others = 0, {}
+  for _ = 1, 600 do
+    quiz.next(sky, 0, 0, -1)
+    if quiz.target == target then again = again + 1 else others[quiz.target] = (others[quiz.target] or 0) + 1 end
+  end
+  local most = 0
+  for _, n in pairs(others) do most = math.max(most, n) end
+  check(again > most, 'quiz: missed things come up more often', ('%d times, others at most %d'):format(again, most))
+
+  -- Nothing on the sky may give the answer away
+  quiz.start(sky, 0, 0, -1)
+  local show = quiz.show()
+  check(not show.labels and show.figures == 'off' and show.art == 'off', 'quiz: hides names and figures')
+  quiz.stop()
+
+  -- Drawings: every constellation has one, on the right part of the sky
+  local worst, who = 0, nil
+  for _, c in ipairs(catalog.constellations) do
+    local e = art[c.code]
+    local x, y, z = e[3] / 2 + e[6] / 2 + e[9], e[4] / 2 + e[7] / 2 + e[10], e[5] / 2 + e[8] / 2 + e[11]
+    local n, closest = math.sqrt(x * x + y * y + z * z), 180
+    for _, line in ipairs(c.lines) do
+      for _, star in ipairs(line) do
+        local sx, sy, sz = catalog.position(star, 0)
+        closest = math.min(closest, math.deg(math.acos((x * sx + y * sy + z * sz) / n)))
+      end
+    end
+    if closest > worst then worst, who = closest, c.name end
+  end
+  check(worst < 25, 'drawings are at their constellations', ('worst %.0f degrees from the middle, %s'):format(worst, who))
+  quiz.mode, quiz.topic = 'find', 'main'
 end
 
 print(failures == 0 and '\nAll tests passed' or '\n' .. failures .. ' test(s) failed')

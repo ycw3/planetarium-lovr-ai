@@ -4,7 +4,6 @@ local common = require 'src.sky.common'
 local ephemeris = require 'src.astro.ephemeris'
 local labels = require 'src.sky.labels'
 local light = require 'src.light'
-local settings = require 'src.settings'
 local stars = require 'src.sky.stars'
 
 local M = {}
@@ -83,10 +82,10 @@ function M.draw(pass, sky, skip)
   pass:setBlendMode('add', 'alphamultiply')
   drawDisc(pass, sky.bodies.sun, sunShader, 6, sky.light.day)
   pass:setBlendMode('alpha', 'alphamultiply')
-  stars.drawPoints(pass, mesh, { matrix = UNCHANGED, years = 0, light = sky.light }, false)
+  stars.drawPoints(pass, mesh, { matrix = UNCHANGED, years = 0, light = sky.light, show = sky.show }, false)
   drawDisc(pass, sky.bodies.moon, moonShader, 1.2, sky.light.day)
 
-  if settings.labels then
+  if sky.show.labels then
     labels.setColor(pass, .75, .62, .40)
     for _, body in ipairs(sky.bodies) do
       if body.name ~= skip then

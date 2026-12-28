@@ -30,6 +30,16 @@ function M.place(pass, x, y, z)
   pass:transform(common.placement(x, y, z, common.facing(x, y, z, 0, 1, 0)))
 end
 
+-- Where direction p is on a flat card facing the viewer in direction d: degrees to the right and up
+-- from its middle, or nil if it is on the other side of the sky
+function M.locate(p, d)
+  local r, u = common.facing(d.x, d.y, d.z, 0, 1, 0)
+  local ahead = p.x * d.x + p.y * d.y + p.z * d.z
+  if ahead < .1 then return end
+  local k = common.DISTANCE / ahead / METRES_PER_DEGREE
+  return (p.x * r[1] + p.y * r[2] + p.z * r[3]) * k, (p.x * u[1] + p.y * u[2] + p.z * u[3]) * k
+end
+
 -- Write a name with letters about `size` degrees high, `offset` degrees above a direction
 function M.draw(pass, text, x, y, z, size, offset)
   if x * forward.x + y * forward.y + z * forward.z < EDGE then return end

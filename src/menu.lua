@@ -5,6 +5,7 @@
 
 local clock = require 'src.clock'
 local locations = require 'src.astro.locations'
+local quiz = require 'src.quiz'
 local settings = require 'src.settings'
 
 local M = {
@@ -16,7 +17,7 @@ local M = {
 local TOP, LEFT, RIGHT = M.HEIGHT / 2 - .035, -M.WIDTH / 2 + .045, M.WIDTH / 2 - .045
 local GAP = .012
 
-local tabs = { 'Time', 'Place', 'Sky', 'Help' }
+local tabs = { 'Time', 'Place', 'Sky', 'Extras', 'Quiz', 'Help' }
 local days = { 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' }
 local months = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' }
 
@@ -47,6 +48,8 @@ local function describeOffset(hours)
   local text = ('UTC%s%d'):format(hours < 0 and '-' or '+', math.floor(minutes / 60))
   return minutes % 60 == 0 and text or ('%s:%02d'):format(text, minutes % 60)
 end
+
+local figureModes = { { 'all', 'All' }, { 'pointed', 'Where I point' }, { 'off', 'None' } }
 
 -- Everything on the panel right now, as two lists.
 --
@@ -165,7 +168,7 @@ function M.build(isHeadset)
     y = y - .1
     heading('Constellations', y)
     local items = {}
-    for i, option in ipairs { { 'all', 'All' }, { 'pointed', 'Where I point' }, { 'off', 'None' } } do
+    for i, option in ipairs(figureModes) do
       items[i] = { 'figures ' .. option[1], option[2], function() settings.figures = option[1] end, { on = settings.figures == option[1] } }
     end
     row(y, .08, middle, RIGHT, items)
@@ -195,6 +198,62 @@ function M.build(isHeadset)
       { 'turn right', 'Right', turn(1), { held = true } },
       { 'turn reset', 'Reset', function() settings.heading = 0 end }
     })
+
+  elseif M.tab == 'Extras' then
+    local middle = LEFT + .32
+    local y = top - .05
+    text('Drawings', LEFT, y + .02, .036)
+    local items = {}
+    for i, option in ipairs(figureModes) do
+      items[i] = { 'art ' .. option[1], option[2], function() settings.art = option[1] end, { on = settings.art == option[1] } }
+    end
+    row(y, .08, middle, RIGHT, items)
+
+    y = y - .1
+    text('Trees', LEFT, y + .02, .036)
+    row(y, .08, middle, RIGHT, {
+      { 'trees on', 'Show', function() settings.trees = true end, { on = settings.trees } },
+      { 'trees off', 'Hide', function() settings.trees = false end, { on = not settings.trees } }
+    })
+
+    y = y - .1
+    text('Night sounds', LEFT, y + .02, .036)
+    text('off', middle, y + .016, .03, 'left', 'dim')
+    text('loud', RIGHT, y + .016, .03, 'right', 'dim')
+    widgets[#widgets + 1] = {
+      id = 'volume', x = (middle + RIGHT) / 2, y = y, w = RIGHT - middle - .16, h = .07,
+      value = settings.volume,
+      set = function(value) settings.volume = value < .03 and 0 or value end
+    }
+
+  elseif M.tab == 'Quiz' then
+    local y = top - .05
+    local restart = function() if quiz.active then quiz.request = 'start' end end
+    row(y, .08, LEFT, RIGHT, {
+      { 'quiz find', 'Find it', function() quiz.mode = 'find' restart() end, { on = quiz.mode == 'find' } },
+      { 'quiz name', 'Name it', function() quiz.mode = 'name' restart() end, { on = quiz.mode == 'name' } }
+    })
+    for line = 0, 1 do
+      local items = {}
+      for i = 1, 2 do
+        local topic = quiz.topics[line * 2 + i]
+        items[i] = { 'quiz ' .. topic[1], topic[2], function() quiz.topic = topic[1] restart() end, { on = quiz.topic == topic[1] } }
+      end
+      row(y - .1 - line * .092, .08, LEFT, RIGHT, items)
+    end
+    y = y - .3
+    if quiz.active then
+      row(y, .08, LEFT, RIGHT, {
+        { 'quiz stop', 'Stop', function() quiz.request = 'stop' end },
+        { 'quiz skip', quiz.answered and 'Next' or 'Skip', function() quiz.request = 'next' end },
+        { 'quiz hint', 'Hint', function() quiz.hint = true end, { on = quiz.hint } }
+      })
+    else
+      row(y, .08, LEFT, RIGHT, { { 'quiz start', 'Start', function() quiz.request = 'start' end } })
+    end
+    local status = quiz.mode == 'find' and 'You get a name and point at it in the sky.' or 'You see something in the sky and pick its name.'
+    if quiz.asked > 0 then status = ('%d of %d right, %d in a row'):format(quiz.right, quiz.asked, quiz.streak) end
+    text(status, 0, y - .065, .036, 'center', quiz.asked > 0 and 'bright' or 'normal')
 
   else
     text(isHeadset and questHelp or desktopHelp, LEFT, top - .02, .033)

@@ -5,7 +5,6 @@ local catalog = require 'src.catalog'
 local common = require 'src.sky.common'
 local ephemeris = require 'src.astro.ephemeris'
 local labels = require 'src.sky.labels'
-local settings = require 'src.settings'
 
 local M = {}
 
@@ -115,10 +114,10 @@ function M.draw(pass, sky, skip)
   pass:setBlendMode('add', 'alphamultiply')
   drawMesh(pass, sky, glowShader, 1.5, .0012)
   pass:setBlendMode('alpha', 'alphamultiply')
-  if not settings.deepsky then return end
+  if not sky.show.deepsky then return end
 
   drawMesh(pass, sky, markerShader, 1.3, .0070)
-  if not settings.labels then return end
+  if not sky.show.labels then return end
   for i, o in ipairs(catalog.deepsky) do
     if o.label and i ~= skip then
       local p, c = o.position, colors[o.group]

@@ -4,7 +4,6 @@ local catalog = require 'src.catalog'
 local common = require 'src.sky.common'
 local ephemeris = require 'src.astro.ephemeris'
 local labels = require 'src.sky.labels'
-local settings = require 'src.settings'
 
 local M = {}
 
@@ -93,29 +92,30 @@ end
 -- `pointed` is the constellation being pointed at, or nil. `skip` is the index of a star to leave
 -- unlabelled, because the pointer is describing it.
 function M.draw(pass, sky, pointed, skip)
-  if settings.figures == 'off' then pointed = nil end
-  if settings.figures == 'all' or pointed then
+  local figures = sky.show.figures
+  if figures == 'off' then pointed = nil end
+  if figures == 'all' or pointed then
     pass:setShader(shader)
     pass:setCullMode('none')
     common.send(pass, sky)
     pass:send('Selected', pointed and pointed.index or 0)
-    pass:send('Alpha', settings.figures == 'all' and .6 or 0)
+    pass:send('Alpha', figures == 'all' and .6 or 0)
     pass:send('Day', sky.light.day)
     pass:draw(mesh)
     pass:setShader()
   end
 
-  if not settings.labels then return end
+  if not sky.show.labels then return end
 
   local function toSky(x, y, z)
     local n = math.sqrt(x * x + y * y + z * z)
     return ephemeris.refract(ephemeris.apply(sky.matrix, x / n, y / n, z / n))
   end
 
-  if settings.figures ~= 'off' then
+  if figures ~= 'off' then
     for _, constellation in ipairs(catalog.constellations) do
       local selected = constellation == pointed
-      if selected or settings.figures == 'all' then
+      if selected or figures == 'all' then
         if selected then labels.setColor(pass, .50, .68, 1) else labels.setColor(pass, .20, .30, .48) end
         for _, p in ipairs(constellation.labels) do
           local x, y, z = toSky(p[1], p[2], p[3])

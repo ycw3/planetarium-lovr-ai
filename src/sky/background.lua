@@ -50,7 +50,7 @@ function M.load()
 
     vec4 lovrmain() {
       vec3 d = normalize(direction);
-      float height = abs(d.y);
+      float height = min(abs(d.y), 1.); // rounding must not make the powers below negative
       float low = pow(1. - height, 5.);
 
       // Light pollution
@@ -65,7 +65,7 @@ function M.load()
 
       // Daylight, and the glow around the Sun when it is near the horizon
       color += Day * mix(vec3(.030, .085, .240), vec3(.150, .230, .360), pow(1. - height, 3.));
-      float side = .5 + .5 * dot(normalize(d.xz + 1e-6), normalize(SunDirection.xz + 1e-6));
+      float side = max(.5 + .5 * dot(normalize(d.xz + 1e-6), normalize(SunDirection.xz + 1e-6)), 0.);
       float around = max(dot(d, normalize(SunDirection)), 0.);
       vec3 dusk = mix(vec3(.10, .035, .050), vec3(.42, .15, .035), pow(side, 6.)) * (.15 + .85 * pow(side, 2.));
       color += Dusk * dusk * pow(1. - height, 7.);
@@ -79,7 +79,6 @@ function M.load()
     uniform float Glow;
     uniform float Day;
     uniform float Alpha;
-    uniform float EyeHeight;
 
     float smoothNoise(vec2 p) {
       vec2 i = floor(p), f = fract(p);
@@ -94,7 +93,8 @@ function M.load()
       if (cover <= 0.) discard;
 
       // Patchy ground, fading to a flat colour in the distance where the pattern would shimmer
-      vec2 spot = direction.xz / max(-direction.y, 1e-4) * EyeHeight;
+      vec3 ray = PositionWorld - CameraPositionWorld;
+      vec2 spot = CameraPositionWorld.xz + ray.xz * CameraPositionWorld.y / max(-ray.y, 1e-4);
       float range = length(spot);
       float pattern = mix(.5, .6 * smoothNoise(spot * 2.) + .4 * smoothNoise(spot * 9.), exp(-range * .12));
       vec3 color = vec3(.0014, .0019, .0015) * (.4 + 1.2 * pattern) * (1. + 7. * Glow * Glow);
@@ -120,13 +120,12 @@ function M.drawSky(pass, sky)
   pass:setShader()
 end
 
-function M.drawGround(pass, sky, eyeHeight)
+function M.drawGround(pass, sky)
   pass:setShader(groundShader)
   common.sendMatrix(pass, sky)
   pass:send('Glow', settings.glow())
   pass:send('Day', sky.light.day)
   pass:send('Alpha', settings.seeThroughGround and .45 or 1)
-  pass:send('EyeHeight', math.max(eyeHeight, .3))
   pass:cube(0, 0, 0, RADIUS * 2)
   pass:setShader()
 end

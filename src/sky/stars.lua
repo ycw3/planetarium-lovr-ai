@@ -2,7 +2,6 @@
 
 local catalog = require 'src.catalog'
 local common = require 'src.sky.common'
-local settings = require 'src.settings'
 
 local M = {}
 
@@ -76,7 +75,7 @@ function M.drawPoints(pass, points, sky, refract)
   common.send(pass, sky)
   pass:send('Limit', sky.light.limit)
   pass:send('Refract', refract)
-  pass:send('KeepFigures', settings.figures ~= 'off')
+  pass:send('KeepFigures', sky.show.keepFigures)
   pass:draw(points)
   pass:setBlendMode('alpha', 'alphamultiply')
   pass:setShader()

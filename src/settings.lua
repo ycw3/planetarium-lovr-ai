@@ -8,6 +8,9 @@ local M = {
   figures = 'all',       -- constellation figures: 'all', 'pointed' (only where pointing) or 'off'
   deepsky = true,        -- markers for nebulae, clusters and galaxies
   labels = true,         -- names of everything
+  art = 'pointed',       -- drawings of the constellations: 'all', 'pointed' or 'off'
+  trees = true,
+  volume = .5,           -- of the night sounds, 0 to 1
   seeThroughGround = false,
   daylight = false,      -- let the Sun light the sky and hide stars; otherwise it is always night
   panel = true
@@ -91,10 +94,10 @@ end
 -- Saving. The file has a `name = value` line for each setting. The heading is left out because the
 -- headset may face another way next time, and the panel because a hidden one is easy to forget.
 
-local flags = { 'deepsky', 'labels', 'seeThroughGround', 'daylight' }
+local flags = { 'deepsky', 'labels', 'seeThroughGround', 'daylight', 'trees' }
 
 function M.serialize()
-  local lines = { ('limit = %.2f'):format(M.limit), 'figures = ' .. M.figures }
+  local lines = { ('limit = %.2f'):format(M.limit), ('volume = %.2f'):format(M.volume), 'figures = ' .. M.figures, 'art = ' .. M.art }
   for _, name in ipairs(flags) do lines[#lines + 1] = name .. ' = ' .. tostring(M[name]) end
   if place.custom then
     lines[#lines + 1] = ('latitude = %.1f'):format(place.latitude)
@@ -112,7 +115,10 @@ function M.parse(text)
 
   local limit = tonumber(values.limit)
   if limit and limit == limit then M.limit = math.max(M.LIMIT_MIN, math.min(M.LIMIT_MAX, limit)) end
+  local volume = tonumber(values.volume)
+  if volume and volume == volume then M.volume = math.max(0, math.min(1, volume)) end
   if nextFigures[values.figures] then M.figures = values.figures end
+  if nextFigures[values.art] then M.art = values.art end
   for _, name in ipairs(flags) do
     if values[name] == 'true' or values[name] == 'false' then M[name] = values[name] == 'true' end
   end

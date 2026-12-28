@@ -10,6 +10,8 @@ It also runs on a desktop with a keyboard and mouse.
 - Adjustable light pollution. Constellations, planets and markers stay visible however bright it is
 - The Milky Way under a dark sky, and stars that dim and redden near the horizon
 - Always night, or daylight and twilight that follow the Sun
+- Drawings of the constellations, trees around you, and night sounds
+- A quiz that has you find or name constellations, stars, planets and nebulae
 
 ## Run
 
@@ -55,7 +57,9 @@ There are also shortcuts:
 | See through the ground | `g` | Y |
 | Hide or show the panel | `h` | right grip |
 
-To test yourself, turn names off and constellations to "only where you point": guess, then point to check.
+The quiz is on the panel. "Find it" gives you a name to point at, and "Name it" shows you something with
+four names to choose from. Answer with the trigger or a click. Whatever you miss comes up more often until
+you close the app.
 
 At 10 days per second the stars hold still, so you can watch the planets move among them.
 
@@ -75,13 +79,13 @@ US), and standard time before that. Custom coordinates use the time zone their l
 
 - `src/astro/`: astronomy in plain Lua, independent of LÖVR
 - `src/sky/`: rendering
-- `src/catalog.lua`, `src/identify.lua`, `src/light.lua`, `src/menu.lua`: what is where in the sky, what can be
-  seen and what is on the panel, also independent of LÖVR
+- `src/catalog.lua`, `src/identify.lua`, `src/light.lua`, `src/menu.lua`, `src/quiz.lua`: what is where in the
+  sky, what can be seen, what is on the panel and the quiz, also independent of LÖVR
 - `tools/`: Python scripts that generate `data/`, `tests/reference.lua` and the tables in `src/astro/`
 
 ## Credits
 
-Stars from the HYG database, constellation figures from Stellarium, and nebulae, clusters and galaxies
+Constellation drawings by Johan Meuris, from Stellarium (Free Art License). Stars from the HYG database, constellation figures from Stellarium, and nebulae, clusters and galaxies
 from OpenNGC (all CC BY-SA 4.0). Milky Way from NASA/Goddard Space Flight Center Scientific Visualization
 Studio, with Gaia DR2 data from ESA/Gaia/DPAC. See `data/README.md` for the terms. Planet and Moon calculations from
 [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT, licence in

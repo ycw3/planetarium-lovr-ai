@@ -75,6 +75,23 @@ function M.isSelecting(hand)
   return hand ~= nil and lovr.headset.isDown(hand, 'trigger') or false
 end
 
+local pressedFor, pressedFacing = nil, nil
+
+-- Whether the viewer clicked, for answering the quiz. With the mouse, a press that turns the view is
+-- a drag instead, so this has to wait for the button to be released.
+function M.clicked(dt, hand)
+  if lovr.headset.isActive() then return hand ~= nil and lovr.headset.wasPressed(hand, 'trigger') end
+  local facing = vector(lovr.headset.getDirection('head'))
+  if lovr.system.isMouseDown(1) then
+    pressedFor = (pressedFor or 0) + dt
+    pressedFacing = pressedFacing or facing
+    return false
+  end
+  local clicked = pressedFor and pressedFor < .5 and (facing - pressedFacing):length() < .01 or false
+  pressedFor, pressedFacing = nil, nil
+  return clicked
+end
+
 local dayReady = true
 
 -- `hand` is the one that points, whose trigger is for the panel (see panel.lua)
