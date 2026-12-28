@@ -26,6 +26,8 @@ On a Quest with developer mode on, LÖVR 0.19.1 installed and `adb` connected:
 ./deploy.sh
 ```
 
+If `adb` is not on your `PATH`, give its location: `ADB=~/Downloads/platform-tools/adb ./deploy.sh`
+
 ## Controls
 
 | Action | Keyboard | Quest |
