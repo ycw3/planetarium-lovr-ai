@@ -6,7 +6,9 @@ local M = {
   place = 1,             -- index into locations
   limit = 5.5,           -- magnitude of the faintest visible star: lower means brighter surroundings
   heading = 0,           -- how far the sky is turned about the vertical, radians
-  labels = true,
+  figures = 'all',       -- constellation figures: 'all', 'pointed' (only where pointing) or 'off'
+  deepsky = true,        -- markers for nebulae, clusters and galaxies
+  labels = true,         -- names of everything
   seeThroughGround = false,
   panel = true
 }
@@ -19,6 +21,12 @@ end
 
 function M.nextLocation()
   M.place = M.place % #locations + 1
+end
+
+local nextFigures = { all = 'pointed', pointed = 'off', off = 'all' }
+
+function M.cycleFigures()
+  M.figures = nextFigures[M.figures]
 end
 
 function M.changeLimit(amount)

@@ -1,13 +1,15 @@
 -- The Sun, Moon and planets, with their name labels.
 
+local common = require 'src.sky.common'
 local ephemeris = require 'src.astro.ephemeris'
+local labels = require 'src.sky.labels'
 local settings = require 'src.settings'
 local stars = require 'src.sky.stars'
 
 local M = {}
 
-local DISTANCE = 100
-local IDENTITY = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+local DISTANCE = common.DISTANCE
+local UNCHANGED = { matrix = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }, years = 0 } -- planets are already in the horizon frame
 local RADIUS_KM = { sun = 695700, moon = 1737.4 }
 
 -- Planets never fade below this many magnitudes above the visibility limit, so that they can
@@ -50,60 +52,40 @@ function M.load()
   ]])
 end
 
--- Right, up and backward axes of a quad in direction x, y, z that faces the viewer.
--- `ux, uy, uz` is the direction that should look like up.
-local function facing(x, y, z, ux, uy, uz)
-  local rx, ry, rz = y * uz - z * uy, z * ux - x * uz, x * uy - y * ux
-  local n = math.sqrt(rx * rx + ry * ry + rz * rz)
-  if n < 1e-6 then rx, ry, rz, n = 1, 0, 0, 1 end
-  rx, ry, rz = rx / n, ry / n, rz / n
-  return { rx, ry, rz }, { ry * z - rz * y, rz * x - rx * z, rx * y - ry * x }, { -x, -y, -z }
-end
-
-local function placement(body, r, u, b)
-  local d = DISTANCE
-  return mat4(r[1], r[2], r[3], 0, u[1], u[2], u[3], 0, b[1], b[2], b[3], 0, body.x * d, body.y * d, body.z * d, 1)
-end
-
 local function dot(a, b) return a[1] * b[1] + a[2] * b[2] + a[3] * b[3] end
 
 local function drawDisc(pass, body, shader, size)
   local radius = DISTANCE * math.tan(math.asin(RADIUS_KM[body.name] / (body.distance * ephemeris.KM_PER_AU)))
   pass:setShader(shader)
   pass:send('Size', size)
-  local r, u, b = facing(body.x, body.y, body.z, 0, 1, 0)
+  local r, u, b = common.facing(body.x, body.y, body.z, 0, 1, 0)
   if body.name == 'moon' then
     pass:send('SunDirection', { dot(body.sun, r), dot(body.sun, u), dot(body.sun, b) })
   end
-  pass:plane(placement(body, r, u, b):scale(2 * radius * size))
+  pass:plane(common.placement(body.x, body.y, body.z, r, u, b):scale(2 * radius * size))
   pass:setShader()
 end
 
-function M.draw(pass, sky)
+-- `skip` is the name of a body to leave unlabelled, because the pointer is describing it.
+function M.draw(pass, sky, skip)
   local vertices = {}
   for i, name in ipairs(ephemeris.planets) do
     local p, c = sky.bodies[name], colors[name]
-    vertices[i] = { p.x, p.y, p.z, math.min(p.magnitude, settings.limit - PLANET_MARGIN), 0, 0, 0, c[1], c[2], c[3], 1 }
+    vertices[i] = { p.x, p.y, p.z, math.min(p.magnitude, settings.limit - PLANET_MARGIN), 0, 0, 0, c[1], c[2], c[3], 0 }
   end
   mesh:setVertices(vertices)
 
   pass:setBlendMode('add', 'alphamultiply')
   drawDisc(pass, sky.bodies.sun, sunShader, 6)
   pass:setBlendMode('alpha', 'alphamultiply')
-  stars.drawPoints(pass, mesh, IDENTITY, 0, false)
+  stars.drawPoints(pass, mesh, UNCHANGED, false)
   drawDisc(pass, sky.bodies.moon, moonShader, 1.2)
 
   if settings.labels then
-    -- Keep names upright for the viewer, wherever they are looking
-    local up = quaternion(-settings.heading, 0, 1, 0) * (quaternion(lovr.headset.getOrientation('head')) * vector(0, 1, 0))
     pass:setColor(.75, .62, .40)
     for _, body in ipairs(sky.bodies) do
-      if body.altitude > -1 or settings.seeThroughGround then
-        local name = body.name:gsub('^%l', string.upper)
-        pass:push()
-        pass:transform(placement(body, facing(body.x, body.y, body.z, up.x, up.y, up.z)))
-        pass:text(name, 0, -DISTANCE * .024, 0, DISTANCE * .02) -- below the body, clear of its disc
-        pass:pop()
+      if body.name ~= skip then
+        labels.draw(pass, body.name:gsub('^%l', string.upper), body.x, body.y, body.z, 1.15, -1.4)
       end
     end
     pass:setColor(1, 1, 1)

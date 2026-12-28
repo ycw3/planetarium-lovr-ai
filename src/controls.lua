@@ -29,6 +29,8 @@ local pressed = {
   [','] = function() clock.changeSpeed(-1) end,
   ['.'] = function() clock.changeSpeed(1) end,
   l = settings.nextLocation,
+  c = settings.cycleFigures,
+  m = toggle 'deepsky',
   t = toggle 'labels',
   g = toggle 'seeThroughGround',
   h = toggle 'panel'
@@ -39,9 +41,11 @@ local buttons = {
   { 'hand/right', 'b', clock.now },
   { 'hand/right', 'grip', toggle 'panel' },
   { 'hand/right', 'thumbstick', clock.cycleSpeed },
-  { 'hand/left', 'x', toggle 'labels' },
+  { 'hand/left', 'x', settings.cycleFigures },
   { 'hand/left', 'y', toggle 'seeThroughGround' },
-  { 'hand/left', 'grip', settings.nextLocation }
+  { 'hand/left', 'grip', settings.nextLocation },
+  { 'hand/left', 'trigger', toggle 'deepsky' },
+  { 'hand/left', 'thumbstick', toggle 'labels' }
 }
 
 function M.keypressed(key, isRepeat)
@@ -68,8 +72,11 @@ end
 local dayReady = true
 
 function M.update(dt)
-  for _, b in ipairs(buttons) do
-    if lovr.headset.wasPressed(b[1], b[2]) then b[3]() end
+  -- The desktop simulator presses the left trigger on a right click, so it has no buttons here
+  if lovr.headset.isActive() then
+    for _, b in ipairs(buttons) do
+      if lovr.headset.wasPressed(b[1], b[2]) then b[3]() end
+    end
   end
 
   local x, y = stick('hand/left')

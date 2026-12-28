@@ -1,10 +1,13 @@
 -- Stars, drawn as points at infinity. The planets reuse the same shader (see bodies.lua).
 
+local catalog = require 'src.catalog'
+local common = require 'src.sky.common'
 local settings = require 'src.settings'
 
 local M = {}
 
--- Matches the layout written by tools/build_stars.py
+-- Matches the layout written by tools/build_catalog.py. The alpha of Tint marks stars that are
+-- part of a constellation figure.
 M.format = {
   { 'VertexPosition', 'f32x3' },
   { 'Magnitude', 'f32' },
@@ -16,26 +19,15 @@ M.format = {
 local mesh, shader
 
 function M.load()
-  shader = lovr.graphics.newShader([[
+  shader = lovr.graphics.newShader(common.glsl .. [[
     in float Magnitude;
     in vec3 Motion;
     in vec4 Tint;
     out vec3 light;
 
-    uniform mat4 ToHorizon; // from star coordinates to the local sky
-    uniform float Years;    // since 2000, for proper motion
     uniform float Limit;    // magnitude of the faintest visible star
     uniform bool Refract;
-
-    // Keep in sync with ephemeris.refraction
-    vec3 refractAir(vec3 d) {
-      float altitude = degrees(asin(clamp(d.y, -1., 1.)));
-      float h = max(altitude, -1.);
-      float lift = 1.02 / tan(radians(h + 10.3 / (h + 5.11))) / 60.;
-      if (altitude < -1.) lift *= (altitude + 90.) / 89.;
-      float lifted = radians(altitude + lift);
-      return vec3(d.xz * cos(lifted) / max(length(d.xz), 1e-6), sin(lifted)).xzy;
-    }
+    uniform bool KeepFigures; // always show the stars of constellation figures, if only faintly
 
     vec4 lovrmain() {
       vec3 d = normalize(mat3(ToHorizon) * (VertexPosition.xyz + Motion * Years));
@@ -44,11 +36,11 @@ function M.load()
       // Magnitudes above the visibility limit. Brightness saturates after about 3; beyond that
       // stars grow instead, which is how glare makes them look to the eye.
       float excess = Limit - Magnitude;
+      if (KeepFigures && Tint.a > .5) excess = max(excess, 1.2);
       float brightness = smoothstep(-.3, .5, excess) * min(.13 * pow(10., .3 * excess), 1.);
       float growth = 1. + .3 * max(excess - 2.5, 0.);
 
-      float pixelsPerRadian = .5 * Resolution.y * abs(Projection[1][1]);
-      PointSize = brightness > 0. ? max(4., .0022 * pixelsPerRadian) * growth : 0.;
+      PointSize = brightness > 0. ? max(4., .0022 * pixelsPerRadian()) * growth : 0.;
 
       // Colour is only noticeable in brighter stars
       light = brightness * mix(vec3(1.), Tint.rgb, .3 + .7 * smoothstep(1., 4., excess));
@@ -66,26 +58,29 @@ function M.load()
     }
   ]])
 
-  mesh = lovr.graphics.newMesh(M.format, lovr.filesystem.newBlob('data/stars.bin'), { storage = 'gpu' })
+  local blob = lovr.filesystem.newBlob('data/stars.bin')
+  mesh = lovr.graphics.newMesh(M.format, blob, { storage = 'gpu' })
   mesh:setDrawMode('points')
+  catalog.load(blob:getSize() / M.format.stride, function(i)
+    return blob:getF32((i - 1) * M.format.stride, 7)
+  end)
 end
 
--- Draw a point mesh with the star shader. `matrix` is a flat row-major 3x3 matrix.
-function M.drawPoints(pass, points, matrix, years, refract)
-  local m = matrix
+-- Draw a point mesh with the star shader. `sky` has the matrix and years to transform it by.
+function M.drawPoints(pass, points, sky, refract)
   pass:setShader(shader)
   pass:setBlendMode('add', 'alphamultiply')
-  pass:send('ToHorizon', mat4(m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, m[3], m[6], m[9], 0, 0, 0, 0, 1))
-  pass:send('Years', years)
+  common.send(pass, sky)
   pass:send('Limit', settings.limit)
   pass:send('Refract', refract)
+  pass:send('KeepFigures', settings.figures ~= 'off')
   pass:draw(points)
   pass:setBlendMode('alpha', 'alphamultiply')
   pass:setShader()
 end
 
 function M.draw(pass, sky)
-  M.drawPoints(pass, mesh, sky.matrix, sky.years, true)
+  M.drawPoints(pass, mesh, sky, true)
 end
 
 return M

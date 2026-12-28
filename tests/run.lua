@@ -70,7 +70,7 @@ do
   file:close()
   local count = #bytes / 32
   local data = ffi.cast('const float*', bytes)
-  check(count == 8920, 'star catalog has the expected size', count .. ' stars')
+  check(count == 8922, 'star catalog has the expected size', count .. ' stars')
 
   -- The bright test stars are found by catalog position, so this also checks the catalog itself.
   local sorted = true
@@ -94,6 +94,84 @@ do
   for name, angle in pairs(worst) do
     check(angle < 0.6, name .. ' matches Skyfield', ('worst %.2f arcmin'):format(angle))
   end
+end
+
+-- Constellations and identification
+do
+  local ffi = require 'ffi'
+  local catalog = require 'src.catalog'
+  local identify = require 'src.identify'
+  local file = assert(io.open('data/stars.bin', 'rb'))
+  local bytes = file:read('*a')
+  file:close()
+  local data = ffi.cast('const float*', bytes)
+  catalog.load(#bytes / 32, function(i)
+    local s = data + (i - 1) * 8
+    return s[0], s[1], s[2], s[3], s[4], s[5], s[6]
+  end)
+
+  local wrong = 0
+  for _, r in ipairs(reference.constellations) do
+    local ra, dec = math.rad(r[1] * 15), math.rad(r[2])
+    local c = catalog.constellationAt(math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec))
+    if c.code ~= r[3] then wrong = wrong + 1 end
+  end
+  check(wrong == 0, 'constellation boundaries match Astronomy Engine', wrong .. ' of ' .. #reference.constellations .. ' wrong')
+
+  local flagged = 0
+  for i = 1, catalog.count do
+    if (bytes:byte(i * 32) == 255) ~= (catalog.figure[i] or false) then flagged = flagged + 1 end
+  end
+  check(flagged == 0, 'figure stars are flagged for the shader')
+
+  -- San Francisco, 2026-01-15 9 PM: Orion, Taurus, Gemini and Jupiter are up
+  local ut = time.fromCalendar(2026, 1, 16, 5)
+  local bodies, matrix = ephemeris.bodies(ut, 37.7749, -122.4194)
+  local sky = { bodies = bodies, matrix = matrix, years = ut / 365.25 }
+  local options = { limit = 5.5, figures = true, deepsky = true }
+
+  -- Point at J2000 coordinates, `off` degrees too far north
+  local function pointAt(ra, dec, off)
+    ra, dec = math.rad(ra * 15), math.rad(dec + (off or 0))
+    local x, y, z = ephemeris.apply(matrix, math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec))
+    x, y, z = ephemeris.refract(x, y, z)
+    return identify.find(sky, x, y, z, options)
+  end
+  local function expect(title, line, constellation, ...)
+    local c, found = pointAt(...)
+    local ok = c.name == constellation and (found and found.title) == title and (not line or found.lines[1] == line)
+    check(ok, 'pointing finds ' .. (title or 'nothing') .. ' in ' .. constellation,
+      not ok and (found and found.title .. ': ' .. found.lines[1] or 'nothing') .. ' in ' .. c.name or nil)
+  end
+  expect('Betelgeuse', 'Alpha Orionis, star in Orion', 'Orion', 5.9195, 7.407, .8)
+  expect('Sirius', 'Alpha Canis Majoris, star in Canis Major', 'Canis Major', 6.7525, -16.716, -1)
+  expect('Orion Nebula', 'M42, nebula with star cluster in Orion', 'Orion', 5.588, -5.39, 0)
+  expect('Pleiades', 'M45, open cluster in Taurus', 'Taurus', 3.79, 24.1, .1)
+  expect('Aldebaran', 'Alpha Tauri, star in Taurus', 'Taurus', 4.5987, 16.509, .1)
+  expect('Andromeda Galaxy', 'M31, galaxy in Andromeda', 'Andromeda', .712, 41.27, .3)
+  expect('Alnilam', nil, 'Orion', 5.6036, -1.202, .5)
+  expect('Eta Orionis', 'Star in Orion', 'Orion', 5.4079, -2.397, 0)
+  options = { limit = 2, figures = false, deepsky = false }
+  expect(nil, nil, 'Orion', 6, 15)
+  options = { limit = 2, figures = false, deepsky = true }
+  expect('Orion Nebula', nil, 'Orion', 5.588, -5.39, 0)
+
+  options = { limit = 5.5, figures = true, deepsky = true }
+  local jupiter = bodies.jupiter
+  local c, found = identify.find(sky, jupiter.x, jupiter.y, jupiter.z, options)
+  check(c.name == 'Gemini' and found.title == 'Jupiter' and found.lines[1] == 'Planet in Gemini', 'pointing finds Jupiter in Gemini', table.concat(found.lines, '; '))
+
+  -- Phases on known dates (UTC): new 2026-12-09, first quarter 12-17, full 12-24, last quarter 12-30
+  for _, p in ipairs { { 12, 'Waxing crescent' }, { 17, 'First quarter' }, { 20, 'Waxing gibbous' }, { 24, 'Full Moon' }, { 27, 'Waning gibbous' }, { 30, 'Last quarter' } } do
+    local at = time.fromCalendar(2026, 12, p[1], 12)
+    local list, m = ephemeris.bodies(at, 0, 0)
+    local _, f = identify.find({ bodies = list, matrix = m, years = 27 }, list.moon.x, list.moon.y, list.moon.z, options)
+    check(f.title == 'Moon' and f.lines[1]:sub(1, #p[2]) == p[2], 'Moon phase on 2026-12-' .. p[1], f.lines[1])
+  end
+
+  local start = os.clock()
+  for _ = 1, 200 do pointAt(5.5, 0) end
+  print(('      identification takes %.2f ms'):format((os.clock() - start) * 5))
 end
 
 -- Calendar

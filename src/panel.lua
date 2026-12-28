@@ -7,19 +7,22 @@ local time = require 'src.astro.time'
 local M = {}
 
 local DISTANCE, DROP = 1.3, .75 -- metres in front of and below the eyes
-local WIDTH, HEIGHT = 1.15, .52
+local WIDTH, HEIGHT = 1.15, .5
 
 local desktopHelp = [[
 space  pause      , .  speed      n  now
 [ ]  hour      ; '  day      - =  star visibility
-z x  turn sky      l  location      t  labels
+c  constellations      m  nebulae      t  names
+z x  turn sky      l  location
 g  see through ground      h  hide panel]]
 
 local questHelp = [[
 Right stick:  time, flick up/down for a day, click for speed
-Left stick:  turn sky, up/down for star visibility
-A  pause    B  now    X  labels    Y  see through ground
-Left grip  location    Right grip  hide panel]]
+Left stick:  turn sky, up/down for star visibility, click for names
+A  pause    B  now    X  constellations    Y  see through ground
+Left trigger  nebulae    Left grip  location    Right grip  hide panel]]
+
+local figures = { all = 'All constellations', pointed = 'Constellation you point at', off = 'No constellations' }
 
 local days = { 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat' }
 local months = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' }
@@ -72,8 +75,9 @@ function M.draw(pass)
   pass:text(settings.location().name .. ', ' .. zone, left, top - .085, .001, .036, 0, 0, 1, 0, wrap, 'left', 'top')
   pass:text(clock.describeSpeed(), right, top - .085, .001, .036, 0, 0, 1, 0, wrap, 'right', 'top')
   pass:text(('Stars to magnitude %.1f, %s'):format(settings.limit, settings.surroundings()), left, top - .14, .001, .036, 0, 0, 1, 0, wrap, 'left', 'top')
+  pass:text(figures[settings.figures], right, top - .14, .001, .036, 0, 0, 1, 0, wrap, 'right', 'top')
   pass:setColor(.40, .44, .52)
-  pass:text(lovr.headset.isActive() and questHelp or desktopHelp, left, top - .22, .001, .03, 0, 0, 1, 0, wrap, 'left', 'top')
+  pass:text(lovr.headset.isActive() and questHelp or desktopHelp, left, top - .215, .001, .03, 0, 0, 1, 0, wrap, 'left', 'top')
   pass:pop()
 end
 

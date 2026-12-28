@@ -3,8 +3,12 @@
 A VR planetarium for learning the night sky, built with [LÖVR](https://lovr.org) 0.19 for Meta Quest.
 It also runs on a desktop with a keyboard and mouse.
 
-So far: 8,920 stars, the Sun, Moon and planets in their real positions for any date, time and preset
-city, with adjustable light pollution. Stars stay visible in the daytime.
+- 8,922 stars, the Sun, Moon and planets in their real positions for any date, time and preset city
+- All 88 constellations, with their figures and names
+- 139 nebulae, star clusters and galaxies, including nearly all of Messier's list
+- Point at anything to see what it is, or at empty sky to see which constellation you are looking at
+- Adjustable light pollution. Constellations, planets and markers stay visible however bright it is,
+  and stars stay visible in the daytime
 
 ## Run
 
@@ -27,6 +31,10 @@ On a Quest with developer mode on, LÖVR 0.19.1 installed and `adb` connected:
 | Action | Keyboard | Quest |
 |---|---|---|
 | Look around | drag with the mouse | turn your head |
+| Identify something | move the mouse over it | point the right controller at it |
+| Constellations: all, only where you point, or none | `c` | X |
+| Nebula, cluster and galaxy markers | `m` | left trigger |
+| Names | `t` | click left stick |
 | Back or forward an hour | `[` `]` | right stick left/right (continuous) |
 | Back or forward a day | `;` `'` | flick right stick down/up |
 | Slower or faster time | `,` `.` | click right stick (faster only) |
@@ -35,11 +43,12 @@ On a Quest with developer mode on, LÖVR 0.19.1 installed and `adb` connected:
 | Fewer or more stars | `-` `=` | left stick down/up |
 | Turn the sky, to line it up with real north | `z` `x` | left stick left/right |
 | Next location | `l` | left grip |
-| Planet labels | `t` | X |
 | See through the ground | `g` | Y |
 | Status panel | `h` | right grip |
 
-Planets are always shown, however bright the surroundings.
+To test yourself, turn names off and constellations to "only where you point": guess, then point to check.
+
+Marker colours: green for nebulae, blue for star clusters, pink for galaxies.
 
 ## Accuracy
 
@@ -54,10 +63,12 @@ Times before a region adopted its current daylight saving dates (2007 in the US)
 
 - `src/astro/`: astronomy in plain Lua, independent of LÖVR
 - `src/sky/`: rendering
-- `tools/`: Python scripts that generate `data/stars.bin`, `src/astro/series.lua` and `tests/reference.lua`
+- `src/catalog.lua`, `src/identify.lua`: what is where in the sky, also independent of LÖVR
+- `tools/`: Python scripts that generate `data/`, `tests/reference.lua` and the tables in `src/astro/`
 
 ## Credits
 
-Star data from the HYG database (CC BY-SA 4.0, see `data/README.md`). Planet and Moon calculations
-ported from [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT, licence in
+Stars from the HYG database, constellation figures from Stellarium, and nebulae, clusters and galaxies
+from OpenNGC (all CC BY-SA 4.0, see `data/README.md`). Planet and Moon calculations from
+[Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT, licence in
 `src/astro/series.lua`).
