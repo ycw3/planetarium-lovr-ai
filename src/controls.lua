@@ -39,7 +39,6 @@ local pressed = {
 local buttons = {
   { 'hand/right', 'a', clock.togglePause },
   { 'hand/right', 'b', clock.now },
-  { 'hand/right', 'grip', toggle 'panel' },
   { 'hand/right', 'thumbstick', clock.cycleSpeed },
   { 'hand/left', 'x', settings.cycleFigures },
   { 'hand/left', 'y', toggle 'seeThroughGround' },
@@ -94,8 +93,15 @@ end
 
 local dayReady = true
 
--- `hand` is the one that points, whose trigger is for the panel (see panel.lua)
-function M.update(dt, hand)
+-- Whether the right grip is held, and how far the right stick is pushed forward, for moving the panel
+function M.getGrip()
+  if not lovr.headset.isActive() then return false, 0 end
+  return lovr.headset.isDown('hand/right', 'grip') or false, (select(2, stick('hand/right')))
+end
+
+-- `hand` is the one that points, whose trigger is for the panel (see panel.lua). `isGrabbing` is
+-- whether the right hand is moving the panel, which gives its stick another job.
+function M.update(dt, hand, isGrabbing)
   -- The desktop simulator presses the left trigger on a right click, so it has no buttons here
   if lovr.headset.isActive() then
     for _, b in ipairs(buttons) do
@@ -107,6 +113,7 @@ function M.update(dt, hand)
   if x ~= 0 then settings.heading = settings.heading - x * math.rad(60) * dt end
   if y ~= 0 then settings.changeLimit(y * 2 * dt) end
 
+  if isGrabbing then return end
   x, y = stick('hand/right')
   if x ~= 0 then clock.shift(x * 3 / 24 * dt) end
   -- One day per flick

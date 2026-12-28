@@ -55,7 +55,8 @@ There are also shortcuts:
 | Turn the sky, to line it up with real north | `z` `x` | left stick left/right |
 | Next city | `l` | left grip |
 | See through the ground | `g` | Y |
-| Hide or show the panel | `h` | right grip |
+| Hide the panel, or show it in front of you | `h` | click right grip |
+| Move the panel | | hold right grip; right stick up/down for further or closer |
 
 The quiz is on the panel. "Find it" gives you a name to point at, and "Name it" shows you something with
 four names to choose from. Answer with the trigger or a click. Whatever you miss comes up more often until

@@ -11,7 +11,7 @@ local M = {
 
 local direction -- in the horizon frame, or nil when pointing at the ground
 
--- Where the viewer points: { origin, direction, hand }, or nil without a controller.
+-- Where the viewer points: { origin, direction, up, hand }, or nil without a controller.
 function M.ray()
   if not lovr.headset.isActive() then
     -- The simulator moves the left hand with the mouse, keeping it in line with the cursor
@@ -26,6 +26,7 @@ function M.ray()
       return {
         origin = vector(lovr.headset.getPosition(hand .. '/point')),
         direction = vector(lovr.headset.getDirection(hand .. '/point')),
+        up = quaternion(lovr.headset.getOrientation(hand .. '/point')) * vector(0, 1, 0),
         hand = hand
       }
     end

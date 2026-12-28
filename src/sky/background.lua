@@ -132,13 +132,16 @@ end
 
 local points = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
 
-function M.drawCompass(pass)
+-- Letters standing on the ground around the viewer, low enough to stay clear of the trees behind.
+-- Call with the origin at the eyes, `eyeHeight` metres above the ground.
+function M.drawCompass(pass, eyeHeight)
+  local distance = 14
+  local size = math.max(.3, math.min(1.2, eyeHeight / 1.7))
   for i, name in ipairs(points) do
-    local azimuth = (i - 1) * math.pi / 4
     pass:push()
-    pass:rotate(-azimuth, 0, 1, 0)
+    pass:rotate(-(i - 1) * math.pi / 4, 0, 1, 0)
     if name == 'N' then pass:setColor(.75, .18, .12) else labels.setColor(pass, .35, .38, .45) end
-    pass:text(name, 0, RADIUS * .035, -RADIUS, #name == 1 and 5 or 3)
+    pass:text(name, 0, .35 * size - eyeHeight, -distance, (#name == 1 and .85 or .55) * size)
     pass:pop()
   end
   pass:setColor(1, 1, 1)

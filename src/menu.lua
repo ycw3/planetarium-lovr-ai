@@ -37,7 +37,8 @@ Right stick:  time, flick up/down for a day, click for speed
 Left stick:  turn sky, up/down for star visibility, click for names
 A  pause    B  now    X  constellations    Y  see through ground
 Left trigger  nebulae    Left grip  next location
-Right grip  hide or show this panel]]
+Right grip:  click to hide or show this panel, hold to move it
+(and push the stick to bring it closer or further away)]]
 
 local function describeYear(year)
   return year > 0 and tostring(year) or (1 - year) .. ' BC'

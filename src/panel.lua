@@ -7,11 +7,15 @@ local settings = require 'src.settings'
 local M = {}
 
 local DISTANCE, DROP = 1.35, .78 -- metres in front of and below the eyes
+local CLICK = .25 -- seconds: a shorter press of the grip hides or shows the panel, a longer one moves it
+local NEAREST, FURTHEST = .4, 4 -- metres
 local REPEAT_DELAY, REPEAT_INTERVAL = .4, .09 -- seconds, for buttons held down
 
 local anchor, angle -- the panel is placed relative to this point and direction
 local following = false
 local center, orientation
+local moved = false     -- put somewhere by hand, where it stays until it is hidden
+local grip              -- while the grip is held: { time, offset, shown }, with offset once it moves the panel
 
 local widgets, texts = {}, {}
 local cursor        -- { x, y } on the panel, or nil when not pointing at it
@@ -45,6 +49,44 @@ local function place(dt)
   orientation = facing * quaternion(-math.atan2(DROP, DISTANCE), 1, 0, 0)
 end
 
+local function buzz(hand, strength, duration)
+  if lovr.headset.isActive() then lovr.headset.vibrate(hand, strength, duration) end
+end
+
+-- The grip of the hand at `ray` hides the panel, or shows it in front of the viewer. Holding it moves
+-- the panel along with the hand, and `push` from -1 to 1 brings it closer or further away.
+function M.updateGrip(dt, ray, down, push)
+  if not ray or not down then
+    if grip and ray and not grip.shown and grip.time < CLICK then settings.panel = false end
+    grip = nil
+    return
+  end
+  if not grip then
+    grip = { time = 0, shown = not settings.panel }
+    settings.panel = true
+  end
+  grip.time = grip.time + dt
+  if grip.time < CLICK or not center then return end
+
+  local rotation = quaternion.lookdir(ray.direction, ray.up)
+  if not grip.offset then
+    grip.offset = rotation:conjugate() * (center - ray.origin)
+    moved = true
+    buzz(ray.hand, .5, .02)
+  end
+  local distance = grip.offset:length()
+  local wanted = math.max(NEAREST, math.min(FURTHEST, distance * (1 + push * 1.5 * dt)))
+  grip.offset = grip.offset * (wanted / distance)
+  center = ray.origin + rotation * grip.offset
+  -- Face the viewer, level with the horizon
+  orientation = quaternion.lookdir((center - vector(lovr.headset.getPosition('head'))):normalize(), vector(0, 1, 0))
+end
+
+-- Whether the panel is being moved
+function M.isGrabbed()
+  return grip ~= nil and grip.offset ~= nil
+end
+
 local function find(id)
   for _, widget in ipairs(widgets) do
     if widget.id == id then return widget end
@@ -59,25 +101,21 @@ local function press(widget)
   end
 end
 
-local function buzz(hand, strength, duration)
-  if lovr.headset.isActive() then lovr.headset.vibrate(hand, strength, duration) end
-end
-
 -- `ray` is where the viewer points: { origin, direction, hand }, or nil. `down` is whether the
 -- trigger or mouse button is held.
 function M.update(dt, ray, down)
   if not settings.panel then
     cursor, hovered, held = nil, nil, nil
     dragging = down
-    anchor = nil -- appear in front of the viewer next time
+    anchor, moved = nil, false -- appear in front of the viewer next time
     return
   end
-  place(dt)
+  if not moved then place(dt) end
   widgets, texts = menu.build(lovr.headset.isActive())
 
   local before = hovered and hovered.id
   cursor, hovered = nil, nil
-  if ray then
+  if ray and not M.isGrabbed() then
     local back = orientation:conjugate()
     local from, along = back * (ray.origin - center), back * ray.direction
     if along.z < -1e-3 and from.z > 0 then
@@ -122,9 +160,9 @@ function M.update(dt, ray, down)
   end
 end
 
--- Whether the viewer is pointing at the panel, or at the sky behind it
+-- Whether the viewer is pointing at the panel or moving it, instead of pointing at the sky
 function M.isHovered()
-  return cursor ~= nil
+  return cursor ~= nil or M.isGrabbed()
 end
 
 -- Whether a press now is for the panel, or for dragging the sky
@@ -134,6 +172,7 @@ end
 
 -- How far away the pointed-at spot on the panel is
 function M.getDistance()
+  if M.isGrabbed() then return grip.offset:length() end
   return cursor and cursor.distance
 end
 
