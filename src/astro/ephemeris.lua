@@ -297,6 +297,11 @@ end
 
 -- Public interface
 
+-- Rotation matrix from EQJ to the true equator and equinox of date.
+function M.toDate(ut)
+  return (orientation(ut, time.toTT(ut)))
+end
+
 -- Rotation matrix from EQJ to the horizon frame for an observer (degrees, east positive).
 -- Also returns the observer's geocentric EQJ position in AU.
 function M.observe(ut, latitude, longitude)

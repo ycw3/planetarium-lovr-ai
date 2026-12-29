@@ -15,8 +15,8 @@ end
 local held = {
   ['['] = function() clock.shift(-1 / 24) end,
   [']'] = function() clock.shift(1 / 24) end,
-  [';'] = function() clock.shift(-1) end,
-  ['\''] = function() clock.shift(1) end,
+  [';'] = function() clock.adjust('day', -1, settings.location()) end,
+  ['\''] = function() clock.adjust('day', 1, settings.location()) end,
   ['-'] = function() settings.changeLimit(-.1) end,
   ['='] = function() settings.changeLimit(.1) end,
   z = function() settings.heading = settings.heading + math.rad(2) end,
@@ -29,6 +29,8 @@ local pressed = {
   [','] = function() clock.changeSpeed(-1) end,
   ['.'] = function() clock.changeSpeed(1) end,
   l = settings.nextLocation,
+  c = settings.cycleFigures,
+  m = toggle 'deepsky',
   t = toggle 'labels',
   g = toggle 'seeThroughGround',
   h = toggle 'panel'
@@ -37,11 +39,12 @@ local pressed = {
 local buttons = {
   { 'hand/right', 'a', clock.togglePause },
   { 'hand/right', 'b', clock.now },
-  { 'hand/right', 'grip', toggle 'panel' },
   { 'hand/right', 'thumbstick', clock.cycleSpeed },
-  { 'hand/left', 'x', toggle 'labels' },
+  { 'hand/left', 'x', settings.cycleFigures },
   { 'hand/left', 'y', toggle 'seeThroughGround' },
-  { 'hand/left', 'grip', settings.nextLocation }
+  { 'hand/left', 'grip', settings.nextLocation },
+  { 'hand/left', 'trigger', toggle 'deepsky' },
+  { 'hand/left', 'thumbstick', toggle 'labels' }
 }
 
 function M.keypressed(key, isRepeat)
@@ -65,22 +68,57 @@ local function stick(hand)
   return curve(x), curve(y)
 end
 
+-- Whether the button for pressing things on the panel is held
+function M.isSelecting(hand)
+  if not lovr.headset.isActive() then return lovr.system.isMouseDown(1) end
+  return hand ~= nil and lovr.headset.isDown(hand, 'trigger') or false
+end
+
+local pressedFor, pressedFacing = nil, nil
+
+-- Whether the viewer clicked, for answering the quiz. With the mouse, a press that turns the view is
+-- a drag instead, so this has to wait for the button to be released.
+function M.clicked(dt, hand)
+  if lovr.headset.isActive() then return hand ~= nil and lovr.headset.wasPressed(hand, 'trigger') end
+  local facing = vector(lovr.headset.getDirection('head'))
+  if lovr.system.isMouseDown(1) then
+    pressedFor = (pressedFor or 0) + dt
+    pressedFacing = pressedFacing or facing
+    return false
+  end
+  local clicked = pressedFor and pressedFor < .5 and (facing - pressedFacing):length() < .01 or false
+  pressedFor, pressedFacing = nil, nil
+  return clicked
+end
+
 local dayReady = true
 
-function M.update(dt)
-  for _, b in ipairs(buttons) do
-    if lovr.headset.wasPressed(b[1], b[2]) then b[3]() end
+-- Whether the right grip is held, and how far the right stick is pushed forward, for moving the panel
+function M.getGrip()
+  if not lovr.headset.isActive() then return false, 0 end
+  return lovr.headset.isDown('hand/right', 'grip') or false, (select(2, stick('hand/right')))
+end
+
+-- `hand` is the one that points, whose trigger is for the panel (see panel.lua). `isGrabbing` is
+-- whether the right hand is moving the panel, which gives its stick another job.
+function M.update(dt, hand, isGrabbing)
+  -- The desktop simulator presses the left trigger on a right click, so it has no buttons here
+  if lovr.headset.isActive() then
+    for _, b in ipairs(buttons) do
+      if lovr.headset.wasPressed(b[1], b[2]) and not (b[1] == hand and b[2] == 'trigger') then b[3]() end
+    end
   end
 
   local x, y = stick('hand/left')
   if x ~= 0 then settings.heading = settings.heading - x * math.rad(60) * dt end
   if y ~= 0 then settings.changeLimit(y * 2 * dt) end
 
+  if isGrabbing then return end
   x, y = stick('hand/right')
   if x ~= 0 then clock.shift(x * 3 / 24 * dt) end
   -- One day per flick
   if math.abs(y) > .5 and dayReady then
-    clock.shift(y > 0 and 1 or -1)
+    clock.adjust('day', y > 0 and 1 or -1, settings.location())
     dayReady = false
   elseif math.abs(y) < .2 then
     dayReady = true

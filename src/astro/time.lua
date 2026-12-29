@@ -45,6 +45,11 @@ function M.toCalendar(ut)
   }
 end
 
+function M.daysInMonth(year, month)
+  if month == 12 then return 31 end
+  return dayNumber(year, month + 1, 1) - dayNumber(year, month, 1)
+end
+
 function M.now()
   return os.time() / 86400 + UNIX_EPOCH
 end
@@ -96,7 +101,8 @@ end
 local rules = {
   us = { since = 2007, span = function(y, offset) return sunday(y, 3, 2) + 2 / 24 - offset, sunday(y, 11, 1) + 1 / 24 - offset end },
   eu = { since = 1996, span = function(y) return sunday(y, 3, -1) + 1 / 24, sunday(y, 10, -1) + 1 / 24 end },
-  au = { since = 2008, span = function(y, offset) return sunday(y, 10, 1) + 2 / 24 - offset, sunday(y, 4, 1) + 2 / 24 - offset end }
+  au = { since = 2008, span = function(y, offset) return sunday(y, 10, 1) + 2 / 24 - offset, sunday(y, 4, 1) + 2 / 24 - offset end },
+  nz = { since = 2008, span = function(y, offset) return sunday(y, 9, -1) + 2 / 24 - offset, sunday(y, 4, 1) + 2 / 24 - offset end }
 }
 
 -- Hours to add to UTC to get civil time at a location { offset = hours, dst = rule name or nil }.
